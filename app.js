@@ -276,6 +276,7 @@
   }
 
   function vResumen() {
+    const V = window.Viz;
     const mk = currentMonthKey(), m = agg(weeksInMonth(mk));
     const oc = n(S.config.objClinicas), oh = n(S.config.objHospitales), obj = oc + oh;
     const base = baseline(), recent = agg(lastWeeks(4));
@@ -285,49 +286,88 @@
     const tOn = S.tests.filter((x) => x.estado === "En marcha").length, tDone = S.tests.filter((x) => x.estado === "Terminado").length;
     const now = new Date();
     const fAgg = ui.range === "mes" ? m : ui.range === "4" ? recent : agg(S.weeks);
-    return `<header class="vh hello"><div class="hello-who"><div class="avatar md"><img src="icons/angel.jpg" alt="Ángel"></div><div><div class="eyebrow">${DAYS[now.getDay()]}, ${now.getDate()} de ${MONTHS[now.getMonth()]}</div><h1>Hola, Ángel</h1></div></div>${statusDot()}</header>
+    const tasksDone = S.tareas.filter((x) => x.done).length;
+    const todayTasks = S.tareas.filter((x) => !x.done && x.fecha && x.fecha <= isoToday()).length;
+    const weekPosts = weekPostsCount();
+    const from = Math.max(0, wi - 7), wk = S.weeks.slice(from, wi + 1);
+    const nS = t ? (t.pasos || []).length : 0, nD = t ? (t.pasosDone || []).filter(Boolean).length : 0;
+    return `<section class="hero">
+        <div class="hero-txt">
+          <div class="hero-top"><div class="avatar md"><img src="icons/angel.jpg" alt="Ángel"></div><div><div class="eyebrow">${DAYS[now.getDay()]}, ${now.getDate()} de ${MONTHS[now.getMonth()]}</div><h1>Hola, Ángel</h1></div></div>
+          <div class="pills">${pill(obj - m.re > 0 ? `Faltan <b>${obj - m.re}</b> demos este mes` : "Objetivo del mes cumplido 🎉", "p-glass")}${pill(todayTasks ? `<b>${todayTasks}</b> tareas para hoy` : "Sin tareas urgentes", todayTasks ? "p-signal" : "p-glass")}${pill(`<b>${weekPosts}</b> posts esta semana`, "p-glass")}</div>
+        </div>
+        ${V.art.hero()}
+        <div class="hero-status">${statusDot()}</div>
+      </section>
       <div class="bento">
-        <a class="tile dark span2" href="#semanal">
-          <div class="eyebrow">Demos · ${MONTHS[+mk.slice(5) - 1]}</div>
-          <div class="big">${m.re}<small> / ${obj}</small></div>
-          <div class="bar"><i style="width:${Math.min((m.re / (obj || 1)) * 100, 100)}%"></i></div>
-          <div class="pills">${pill(`Clínicas ${m.reC}/${oc}`, "p-glass")}${pill(`Hospitales ${m.reH}/${oh}`, "p-glass")}</div>
+        <a class="tile dark span2 ringtile" href="#semanal">
+          ${V.ring(m.re, obj, { size: 132, stroke: 13, label: `${m.re}/${obj}`, sub: "demos", track: "rgba(255,255,255,.12)" })}
+          <div class="ringside">
+            <div class="eyebrow">Demos · ${MONTHS[+mk.slice(5) - 1]}</div>
+            <div class="mini"><span>Clínicas</span><b>${m.reC}/${oc}</b></div>${V.bullet(m.reC, null, oc)}
+            <div class="mini"><span>Hospitales</span><b>${m.reH}/${oh}</b></div>${V.bullet(m.reH, null, oh)}
+            <div class="pills">${pill(`${m.agC + m.agH} agendadas`, "p-glass")}</div>
+          </div>
         </a>
         <a class="tile span2 accent" href="#tareas">
-          <div class="eyebrow">Ahora toca</div>
-          ${t ? `<div class="tt2">${esc(t.titulo)}</div><div class="pills">${whenPill(t.fecha)}${t.dur ? pill("⏱ " + esc(t.dur)) : ""}${(t.pasos || []).length ? pill(`${(t.pasosDone || []).filter(Boolean).length}/${t.pasos.length} pasos`) : ""}</div>` : `<div class="tt2">Todo hecho ✓</div>`}
+          <div class="tile-row">
+            <div style="flex:1;min-width:0"><div class="eyebrow">Ahora toca</div>
+              ${t ? `<div class="tt2">${esc(t.titulo)}</div><div class="pills">${whenPill(t.fecha)}${t.dur ? pill("⏱ " + esc(t.dur)) : ""}</div>` : `<div class="tt2">Todo hecho ✓</div>`}</div>
+            ${t && nS ? `<div class="ink">${V.ring(nD, nS, { size: 76, stroke: 8, label: `${nD}/${nS}`, sub: "pasos" })}</div>` : ""}
+          </div>
         </a>
-        <a class="tile" href="#semanal">
-          <div class="eyebrow">Esta semana</div>
-          <div class="trio"><div><b>${n(w.llamadas)}</b><span>llamadas</span></div><div><b>${ws.ag}</b><span>agendadas</span></div><div><b>${ws.re}</b><span>realizadas</span></div></div>
-        </a>
-        <div class="tile">
-          <div class="eyebrow">Próxima publicación</div>
-          ${np ? `<div class="tt3">${esc(np.c.titulo)}</div><div class="pills">${pill(shortDate(np.c.fecha), "p-line")}${pill(np.arr === "personal" ? "Mi perfil" : esc(np.c.perfil))}</div>
-            <div class="row-actions">${np.c.copy ? `<button class="btn sm" type="button" data-copy="${np.arr}:${np.i}">${ICON.copy}Copiar</button>` : ""}<a class="btn sm light" href="#contenido" data-goto-content="${np.arr}:${np.i}">Abrir</a></div>` : `<div class="tt3 muted">Nada programado</div>`}
-        </div>
         <div class="tile span2">
-          <div class="eyebrow">Mis 3 cifras <span class="muted">· últimas 4 semanas</span></div>
-          <div class="kpis3">
-            <div><b>${dec(recent.rate)}</b><span>demos / 100 llamadas</span>${deltaPill(recent.rate, base.rate)}</div>
-            <div><b>${pct(recent.att)}</b><span>asistencia</span>${deltaPill(recent.att, base.att)}</div>
-            <div><b>${pct(recent.d2p)}</b><span>demo → propuesta</span>${deltaPill(recent.d2p, base.d2p)}</div>
+          <div class="tile-head"><div class="eyebrow">Embudo</div><div class="seg sm">${[["mes", "Mes"], ["4", "4 sem"], ["todo", "Todo"]].map(([k, l]) => `<button type="button" data-range="${k}" class="${ui.range === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
+          ${V.funnel([
+            { label: "Llamadas", value: fAgg.llamadas, note: "SDR" },
+            { label: "Agendadas", value: fAgg.ag, note: "demos con decisor" },
+            { label: "Realizadas", value: fAgg.re, note: "clínico" },
+            { label: "Propuestas", value: fAgg.prop, note: "dossier a medida" },
+            { label: "Cierres", pending: true, note: "Juan · a definir" },
+          ])}
+        </div>
+        <a class="tile span2" href="#semanal">
+          <div class="tile-head"><div class="eyebrow">Demos por semana</div><span class="legend inline"><span><i style="background:var(--mist)"></i>agendadas</span><span><i style="background:var(--ink)"></i>realizadas</span></span></div>
+          ${V.weekBars(wk.map((x, k) => ({ label: shortDate(x.date), a: weekStats(x).ag, b: weekStats(x).re, current: from + k === wi })), { target: +(obj / 4.33).toFixed(1) })}
+        </a>
+        <div class="tile span2">
+          <div class="eyebrow">Mis 3 cifras <span class="muted">· 4 semanas frente a referencia</span></div>
+          <div class="kpis3v">
+            <div><span>Demos / 100 llamadas</span><b>${dec(recent.rate)}</b>${V.bullet(recent.rate, base.rate)}${deltaPill(recent.rate, base.rate)}</div>
+            <div><span>Asistencia</span><b>${pct(recent.att)}</b>${V.bullet(recent.att, base.att, 1)}${deltaPill(recent.att, base.att)}</div>
+            <div><span>Demo → propuesta</span><b>${pct(recent.d2p)}</b>${V.bullet(recent.d2p, base.d2p, 1)}${deltaPill(recent.d2p, base.d2p)}</div>
           </div>
         </div>
-        <a class="tile span2" href="#tareas">
-          <div class="eyebrow">Tareas</div>
-          <div class="big">${S.tareas.filter((x) => x.done).length}<small> / ${S.tareas.length}</small></div>
-          <div class="bar"><i style="width:${(S.tareas.filter((x) => x.done).length / (S.tareas.length || 1)) * 100}%;background:var(--ink)"></i></div>
-          <div class="pills">${overdueCount() ? pill(`${overdueCount()} atrasadas`, "p-bad") : pill("Al día", "p-good")}</div>
+        <a class="tile span2" href="#semanal">
+          <div class="tile-head"><div class="eyebrow">Esta semana</div>${pill(`${shortDate(w.date)} – ${shortDate(addDays(w.date, 6))}`, "p-line")}</div>
+          <div class="trio"><div><b>${n(w.llamadas)}</b><span>llamadas</span></div><div><b>${ws.ag}</b><span>agendadas</span></div><div><b>${ws.re}</b><span>realizadas</span></div></div>
+          <div class="sparkwrap"><span class="muted small">Agendadas / 100 llamadas · 8 semanas</span>${V.sparkline(wk.map((x) => weekStats(x).rate), { color: "#0A7070" })}</div>
         </a>
-        <a class="tile span2" href="#tests">
-          <div class="eyebrow">Tests A/B</div>
-          <div class="big">${tOn}<small> en marcha</small></div>
-          <div class="pills">${pill(`${tDone} terminados`, "p-good")}${pill(`${S.tests.length - tOn - tDone} pendientes`, "p-line")}</div>
-        </a>
+        <div class="tile span2">
+          <div class="tile-head"><div class="eyebrow">Publicaciones · 14 días</div><a class="pill p-teal" href="#contenido">Contenido</a></div>
+          ${V.calendar(calDays(14))}
+          ${np ? `<div class="nextpost"><div><span class="muted small">Próxima · ${shortDate(np.c.fecha)}</span><b>${esc(np.c.titulo)}</b></div>${np.c.copy ? `<button class="btn sm" type="button" data-copy="${np.arr}:${np.i}">${ICON.copy}Copiar</button>` : ""}</div>` : ""}
+        </div>
+        <a class="tile" href="#tareas"><div class="eyebrow">Tareas</div><div class="ink center">${V.ring(tasksDone, S.tareas.length, { size: 96, stroke: 10, label: `${Math.round((tasksDone / (S.tareas.length || 1)) * 100)}%`, sub: `${tasksDone}/${S.tareas.length}` })}</div>${overdueCount() ? pill(`${overdueCount()} atrasadas`, "p-bad") : pill("Al día", "p-good")}</a>
+        <a class="tile" href="#tests"><div class="eyebrow">Tests A/B</div><div class="testdots">${S.tests.map((x, k) => `<span class="tdot ${x.estado === "Terminado" ? "done" : x.estado === "En marcha" ? "on" : ""}">${k + 1}</span>`).join("")}</div><div class="pills">${pill(`${tOn} en marcha`, "p-teal")}${pill(`${tDone} ${tDone === 1 ? "hecho" : "hechos"}`, "p-good")}</div></a>
       </div>
-      ${block("home-chart", "Demos por mes", pill(`objetivo ${obj}`, "p-line"), `<div class="chart">${chartMonthly()}</div><div class="legend"><span><i style="background:#0A7070"></i>Clínicas</span><span><i style="background:#1DBDBD"></i>Hospitales</span></div>`)}
-      ${block("home-funnel", "Embudo", "", `<div class="seg">${[["mes", "Este mes"], ["4", "4 semanas"], ["todo", "Todo"]].map(([k, l]) => `<button type="button" data-range="${k}" class="${ui.range === k ? "on" : ""}">${l}</button>`).join("")}</div><div class="mt">${funnelHtml(fAgg)}</div>`)}`;
+      ${block("home-chart", "Demos por mes", pill(`objetivo ${obj}`, "p-line"), `<div class="chart">${chartMonthly()}</div><div class="legend"><span><i style="background:#0A7070"></i>Clínicas</span><span><i style="background:#1DBDBD"></i>Hospitales</span></div>`)}`;
+  }
+  const PIL_COLOR = { Resultados: "#0A1D3D", Producto: "#0A7070", Sector: "#1DBDBD", Personas: "#9fb4d6", Growth: "#0A1D3D", IA: "#0A7070", Marketing: "#1DBDBD", "Diseño": "#9fb4d6" };
+  function weekPostsCount() {
+    const t0 = S.weeks[currentWeekIndex()].date, t1 = addDays(t0, 7);
+    return ["content", "personal"].reduce((s, arr) => s + (S[arr] || []).filter((c) => !c.archived && c.fecha >= t0 && c.fecha < t1).length, 0);
+  }
+  function calDays(nDays, arrs) {
+    const start = S.weeks[currentWeekIndex()].date, today = isoToday(), out = [];
+    const L = ["D", "L", "M", "X", "J", "V", "S"];
+    for (let k = 0; k < nDays; k++) {
+      const d = addDays(start, k), dow = new Date(d + "T12:00:00Z").getUTCDay();
+      const posts = [];
+      (arrs || ["content", "personal"]).forEach((arr) => (S[arr] || []).forEach((c) => { if (!c.archived && c.fecha === d) posts.push({ color: PIL_COLOR[c.pilar] || "#C9D7EC", title: c.titulo }); }));
+      out.push({ date: d, dow: L[dow], num: +d.slice(8), today: d === today, weekend: dow === 0 || dow === 6, posts });
+    }
+    return out;
   }
 
   /* ---------------- TAREAS ---------------- */
@@ -351,6 +391,7 @@
       </div>` : ""}</div>`;
   }
   function vTareas() {
+    const V = window.Viz;
     const t0 = isoToday(), wEnd = addDays(t0, 7), idx = S.tareas.map((_, i) => i);
     const ni = nextTaskIndex();
     const pend = idx.filter((i) => !S.tareas[i].done && i !== ni).sort((x, y) => ((S.tareas[x].fecha || "9999") > (S.tareas[y].fecha || "9999") ? 1 : -1));
@@ -365,26 +406,35 @@
     const t = ni >= 0 ? S.tareas[ni] : null;
     const nS = t ? (t.pasos || []).length : 0, nD = t ? (t.pasosDone || []).filter(Boolean).length : 0;
     const routineRow = ({ r, k }) => `<label class="chipcheck ${rc[k] ? "on" : ""}"><input type="checkbox" data-routine="${wk}" data-idx="${k}" ${rc[k] ? "checked" : ""}><span>${esc(r.texto)}</span></label>`;
-    return header("Tareas", `${pill(`${S.tareas.filter((x) => !x.done).length} pendientes`, "p-mist")}${late.length ? pill(`${late.length} atrasadas`, "p-bad") : ""}`,
-      iconBtn('data-action="add-task"', "Nueva tarea")) +
+    const dated = S.tareas.filter((x) => x.fecha);
+    const from = dated.length ? dated.map((x) => x.fecha).sort()[0] : t0;
+    const to = dated.length ? dated.map((x) => x.fecha).sort().slice(-1)[0] : addDays(t0, 30);
+    const monthsTicks = []; { let d = from.slice(0, 7) + "-01"; while (d <= to) { if (d >= from) monthsTicks.push({ date: d, label: MON_SHORT[+d.slice(5, 7) - 1] }); const [y, mo] = d.split("-").map(Number); d = mo === 12 ? `${y + 1}-01-01` : `${y}-${String(mo + 1).padStart(2, "0")}-01`; } }
+    const doneN = done.length;
+    return header("Tareas", `${pill(`${S.tareas.length - doneN} pendientes`, "p-mist")}${late.length ? pill(`${late.length} atrasadas`, "p-bad") : ""}`, iconBtn('data-action="add-task"', "Nueva tarea")) +
       (ui.addingTask ? `<div class="card form"><div class="grid g2"><div class="field"><label>Tarea</label><input type="text" id="nt-title" placeholder="¿Qué hay que hacer?"></div><div class="field"><label>Fecha</label><input type="date" id="nt-date" value="${t0}"></div></div><div class="row-actions"><button class="btn" type="button" data-action="save-task">Guardar</button><button class="btn light" type="button" data-action="cancel-task">Cancelar</button></div></div>` : "") +
-      `<div class="grid g2-wide">
+      `<div class="card progress-card">
+        <div class="ink">${V.ring(doneN, S.tareas.length, { size: 92, stroke: 10, label: `${Math.round((doneN / (S.tareas.length || 1)) * 100)}%`, sub: "hecho" })}</div>
+        <div class="pc-body"><div class="tile-head"><div class="eyebrow">Plan de 90 días</div><span class="legend inline"><span><i style="background:var(--ink);border-radius:50%"></i>hecha</span><span><i style="background:#fff;border:2px solid var(--night);border-radius:50%"></i>pendiente</span><span><i style="background:var(--bad);border-radius:50%"></i>atrasada</span></span></div>
+        ${V.timeline(S.tareas.map((x) => ({ date: x.fecha, done: x.done, title: x.titulo, major: x.bloque === "Dirección" || x.bloque === "Medición" })), from, to, t0, { months: monthsTicks })}</div>
+      </div>
+      <div class="grid g2-wide mt">
         <div class="card dark now">${t ? `
           <div class="pills">${pill("Ahora toca", "p-signal")}${whenPill(t.fecha)}${t.dur ? pill("⏱ " + esc(t.dur), "p-glass") : ""}</div>
-          <h2 class="now-title">${esc(t.titulo)}</h2>
+          <div class="now-head"><h2 class="now-title">${esc(t.titulo)}</h2>${nS ? `<div class="nowring">${V.ring(nD, nS, { size: 72, stroke: 8, label: `${nD}/${nS}`, track: "rgba(255,255,255,.12)" })}</div>` : ""}</div>
           ${t.porque ? `<p class="why">${esc(t.porque)}</p>` : ""}
-          ${nS ? `<details class="inner" data-key="now-steps" ${ui.open["now-steps"] !== false ? "open" : ""}><summary>Pasos ${pill(`${nD}/${nS}`, "p-glass")}<span class="chev">${ICON.arrow}</span></summary>${stepsHtml(ni, t)}</details>` : ""}
+          ${nS ? `<details class="inner" data-key="now-steps" ${ui.open["now-steps"] !== false ? "open" : ""}><summary>Pasos<span class="chev">${ICON.arrow}</span></summary>${stepsHtml(ni, t)}</details>` : ""}
           ${t.listo ? `<div class="done-when">✓ ${esc(t.listo)}</div>` : ""}
-          <button class="btn signal block" type="button" data-done-task="${ni}">Marcar como hecha</button>` : `<h2 class="now-title">Todo hecho ✓</h2><p class="why">Añade la siguiente tarea con el botón +.</p>`}
+          <button class="btn signal block" type="button" data-done-task="${ni}">Marcar como hecha</button>` : `<div class="empty-art">${V.art.done()}<h2 class="now-title">Todo hecho</h2><p class="why">Añade la siguiente tarea con el botón +.</p></div>`}
         </div>
         <div class="card">
-          <div class="card-head"><h3>Hoy</h3>${pill(`${rDone}/${ROUTINE.length} semana`, rDone === ROUTINE.length ? "p-good" : "p-line")}</div>
+          <div class="card-head"><h3>Hoy</h3><div class="ink">${V.ring(rDone, ROUTINE.length, { size: 44, stroke: 6, label: `${rDone}` })}</div></div>
           <div class="chips">${todays.length ? todays.map(routineRow).join("") : `<span class="muted small">Hoy no hay rutina. ¡Descansa!</span>`}</div>
-          ${block("routine-week", "Toda la semana", "", `<div class="chips">${ROUTINE.map((r, k) => ({ r, k })).map((x) => `<div class="rline"><span class="rday">${x.r.dia.slice(0, 3)}</span>${routineRow(x)}</div>`).join("")}</div>`)}
+          ${block("routine-week", "Toda la semana", pill(`${rDone}/${ROUTINE.length}`, "p-line"), `<div class="chips">${ROUTINE.map((r, k) => ({ r, k })).map((x) => `<div class="rline"><span class="rday">${x.r.dia.slice(0, 3)}</span>${routineRow(x)}</div>`).join("")}</div>`)}
         </div>
       </div>
-      ${late.length ? `<div class="gl">Atrasadas</div><div class="card list">${late.map(taskRow).join("")}</div>` : ""}
-      ${soon.length ? `<div class="gl">Próximos 7 días</div><div class="card list">${soon.map(taskRow).join("")}</div>` : ""}
+      ${late.length ? `<div class="gl"><span class="gdot bad"></span>Atrasadas</div><div class="card list">${late.map(taskRow).join("")}</div>` : ""}
+      ${soon.length ? `<div class="gl"><span class="gdot warn"></span>Próximos 7 días</div><div class="card list">${soon.map(taskRow).join("")}</div>` : ""}
       ${later.length ? block("tasks-later", "Más adelante", pill(later.length, "p-line"), `<div class="list">${later.map(taskRow).join("")}</div>`) : ""}
       ${done.length ? block("tasks-done", "Hechas", pill(done.length, "p-good"), `<div class="list">${done.map(taskRow).join("")}</div>`) : ""}`;
   }
@@ -407,22 +457,37 @@
       <textarea class="cell notes" data-bind="weeks.${i}.notas" rows="2" placeholder="Notas">${esc(w.notas)}</textarea></div>`;
   }
   function vSemanal() {
+    const V = window.Viz;
     const ci = currentWeekIndex(), w = S.weeks[ci], st = weekStats(w);
     const mk = currentMonthKey(), m = agg(weeksInMonth(mk)), obj = n(S.config.objClinicas) + n(S.config.objHospitales);
     const base = baseline();
     const others = S.weeks.map((x, i) => ({ x, i })).filter((o) => o.i !== ci).reverse();
     const totals = agg(S.weeks);
+    const from = Math.max(0, ci - 7), wk = S.weeks.slice(from, ci + 1);
     return header("Semana", `${pill(`${shortDate(w.date)} – ${shortDate(addDays(w.date, 6))}`, "p-mist")}`) +
       `<div class="grid g2-wide">
         <div class="card">${weekEditor(ci)}</div>
         <div class="stack">
-          <div class="tile dark"><div class="eyebrow">Demos del mes</div><div class="big">${m.re}<small> / ${obj}</small></div><div class="bar"><i style="width:${Math.min((m.re / (obj || 1)) * 100, 100)}%"></i></div><div class="pills">${pill(`faltan ${Math.max(obj - m.re, 0)}`, "p-glass")}</div></div>
-          <div class="tile"><div class="eyebrow">Esta semana</div><div class="trio"><div><b>${dec(st.rate)}</b><span>/100 llamadas</span></div><div><b>${pct(st.att)}</b><span>asistencia</span></div><div><b>${n(w.prop)}</b><span>propuestas</span></div></div></div>
+          <div class="tile dark ringtile">${V.ring(m.re, obj, { size: 116, stroke: 12, label: `${m.re}/${obj}`, sub: MONTHS[+mk.slice(5) - 1], track: "rgba(255,255,255,.12)" })}
+            <div class="ringside"><div class="eyebrow">Demos del mes</div><div class="mini"><span>Clínicas</span><b>${m.reC}/${n(S.config.objClinicas)}</b></div>${V.bullet(m.reC, null, n(S.config.objClinicas))}<div class="mini"><span>Hospitales</span><b>${m.reH}/${n(S.config.objHospitales)}</b></div>${V.bullet(m.reH, null, n(S.config.objHospitales))}${pill(`faltan ${Math.max(obj - m.re, 0)}`, "p-glass")}</div></div>
+          <div class="tile">
+            <div class="eyebrow">Esta semana</div>
+            <div class="minirings">
+              <div class="ink">${V.ring(st.rate || 0, Math.max(st.rate || 0, base.rate || 0, 10), { size: 74, stroke: 8, label: dec(st.rate) })}<span>/100 llamadas</span></div>
+              <div class="ink">${V.ring(st.att || 0, 1, { size: 74, stroke: 8, label: st.att == null ? "—" : Math.round(st.att * 100) + "%" })}<span>asistencia</span></div>
+              <div class="ink">${V.ring(n(w.prop), Math.max(st.re, n(w.prop), 1), { size: 74, stroke: 8, label: String(n(w.prop)) })}<span>propuestas</span></div>
+            </div>
+          </div>
         </div>
       </div>
+      <div class="card mt"><div class="tile-head"><div class="eyebrow">Últimas 8 semanas</div><span class="legend inline"><span><i style="background:var(--mist)"></i>agendadas</span><span><i style="background:var(--ink)"></i>realizadas</span></span></div>
+        ${V.weekBars(wk.map((x, k) => ({ label: shortDate(x.date), a: weekStats(x).ag, b: weekStats(x).re, current: from + k === ci })), { target: +(obj / 4.33).toFixed(1) })}</div>
+      <div class="grid g2 mt">
+        <div class="tile"><div class="eyebrow">Agendadas / 100 llamadas</div><div class="kv"><b>${dec(agg(wk).rate)}</b>${deltaPill(agg(wk).rate, base.rate)}</div>${V.sparkline(wk.map((x) => weekStats(x).rate), { color: "#0A7070", h: 54 })}</div>
+        <div class="tile"><div class="eyebrow">Asistencia a demos</div><div class="kv"><b>${pct(agg(wk).att)}</b>${deltaPill(agg(wk).att, base.att)}</div>${V.sparkline(wk.map((x) => weekStats(x).att), { color: "#1DBDBD", h: 54, min: 1 })}</div>
+      </div>
       ${block("weeks-other", "Otras semanas", pill(others.length, "p-line"), `<div class="list">${others.map(({ x, i }) => { const s = weekStats(x), open = ui.openWeek === i; return `<div class="wrow ${open ? "open" : ""}"><button type="button" class="whead" data-open-week="${i}"><span><b>${shortDate(x.date)}</b>${hasData(x) ? `<span class="pills">${pill(`${n(x.llamadas)} llam.`, "p-line")}${pill(`${s.ag} agend.`, "p-line")}${pill(`${s.re} realiz.`, "p-line")}</span>` : `<span class="muted small">Sin datos</span>`}</span><span class="chev ${open ? "up" : ""}">${ICON.arrow}</span></button>${open ? weekEditor(i) : ""}</div>`; }).join("")}</div><button class="btn light block mt" type="button" data-action="add-week">Añadir semana</button>`)}
-      ${block("weeks-month", "Por mes", "", `<div class="list">${months().map((k) => { const a = agg(weeksInMonth(k)); const c = obj ? a.re / obj : null; return `<div class="mrow"><span class="cap1">${monthLabel(k)}</span><span class="pills">${pill(`${a.reC} clín.`, "p-line")}${pill(`${a.reH} hosp.`, "p-line")}${c == null ? "" : pill(pct(c), c >= 1 ? "p-good" : c >= 0.6 ? "p-warn" : "p-bad")}</span></div>`; }).join("")}</div>`)}
-      ${block("weeks-charts", "Gráficos", "", `<div class="grid g2"><div class="chart"><div class="cap">Demos agendadas / 100 llamadas</div>${chartLine(S.weeks.map((x) => ({ date: x.date, v: weekStats(x).rate })), { label: "Demos agendadas por 100 llamadas", color: "#0A7070", fmt: (v) => dec(v), ref: base.rate })}</div><div class="chart"><div class="cap">Asistencia</div>${chartLine(S.weeks.map((x) => ({ date: x.date, v: weekStats(x).att })), { label: "Asistencia", color: "#1DBDBD", fmt: (v) => pct(v), ref: base.att, min: 1 })}</div></div>`)}
+      ${block("weeks-month", "Por mes", "", `<div class="chart">${chartMonthly()}</div><div class="list mt">${months().map((k) => { const a = agg(weeksInMonth(k)); const c = obj ? a.re / obj : null; return `<div class="mrow"><span class="cap1">${monthLabel(k)}</span><span class="pills">${pill(`${a.reC} clín.`, "p-line")}${pill(`${a.reH} hosp.`, "p-line")}${c == null ? "" : pill(pct(c), c >= 1 ? "p-good" : c >= 0.6 ? "p-warn" : "p-bad")}</span></div>`; }).join("")}</div>`)}
       ${isMobile() ? "" : block("weeks-table", "Tabla completa", "", `<div class="table-wrap"><table><thead><tr><th>Semana</th><th class="num">Llamadas</th><th class="num">Ag. clín.</th><th class="num">Ag. hosp.</th><th class="num">Re. clín.</th><th class="num">Re. hosp.</th><th class="num">Prop.</th><th class="num">/100</th><th class="num">Asist.</th></tr></thead><tbody>${S.weeks.map((x, i) => { const s = weekStats(x); return `<tr class="${i === ci ? "current" : ""}"><td><b>${shortDate(x.date)}</b></td><td>${numIn(`weeks.${i}.llamadas`, x.llamadas)}</td><td>${numIn(`weeks.${i}.agC`, x.agC)}</td><td>${numIn(`weeks.${i}.agH`, x.agH)}</td><td>${numIn(`weeks.${i}.reC`, x.reC)}</td><td>${numIn(`weeks.${i}.reH`, x.reH)}</td><td>${numIn(`weeks.${i}.prop`, x.prop)}</td><td class="calc">${dec(s.rate)}</td><td class="calc">${pct(s.att)}</td></tr>`; }).join("")}</tbody><tfoot><tr><td>Total</td><td class="num">${totals.llamadas}</td><td class="num">${totals.agC}</td><td class="num">${totals.agH}</td><td class="num">${totals.reC}</td><td class="num">${totals.reH}</td><td class="num">${totals.prop}</td><td class="num">${dec(totals.rate)}</td><td class="num">${pct(totals.att)}</td></tr></tfoot></table></div>`)}`;
   }
 
@@ -452,37 +517,53 @@
       </div>` : ""}</div>`;
   }
   function vContenido() {
+    const V = window.Viz;
     const scope = ui.cScope, arr = scope === "personal" ? "personal" : "content";
     const PIL = scope === "personal" ? PILARES_P : PILARES;
     const live = (S[arr] || []).map((c, i) => ({ c, i })).filter((x) => !x.c.archived);
-    const mk = monthKey(isoToday()), thisMonth = live.filter((x) => x.c.fecha && monthKey(x.c.fecha) === mk), tot = thisMonth.length;
+    const scheduled = live.filter((x) => x.c.fecha);
     const f = ui.cFilter, pf = PIL[ui.cPilar] ? ui.cPilar : "Todos";
     const list = live.filter((x) => (f === "Todos" || x.c.estado === f) && (pf === "Todos" || x.c.pilar === pf)).sort((p, q) => ((p.c.fecha || "9999") > (q.c.fecha || "9999") ? 1 : -1));
     const counts = {}; ESTADOS_C.forEach((e) => (counts[e] = live.filter((x) => x.c.estado === e).length));
+    const segs = Object.keys(PIL).map((k) => ({ label: k, v: scheduled.filter((x) => x.c.pilar === k).length, color: PIL_COLOR[k] }));
+    const stages = ESTADOS_C.map((e) => ({ e, v: counts[e] }));
+    const maxSt = Math.max(...stages.map((s) => s.v), 1);
     return header("Contenido", `${pill(`${counts.Publicado} publicados`, "p-good")}${pill(`${live.length - counts.Publicado - counts.Idea} por publicar`, "p-mist")}`, iconBtn('data-action="add-idea"', "Nueva idea")) +
       `<div class="seg scope">${[["empresa", "TRABEM"], ["personal", "Mi marca"]].map(([k, l]) => `<button type="button" data-cscope="${k}" class="${scope === k ? "on" : ""}">${l}</button>`).join("")}</div>` +
       (ui.addingIdea ? `<div class="card form"><div class="grid g3"><div class="field"><label>Idea</label><input type="text" id="ni-title" placeholder="Título de la idea"></div>
         <div class="field"><label>Pilar</label><select id="ni-pilar">${Object.keys(PIL).map((x) => `<option>${x}</option>`).join("")}</select></div>
         <div class="field"><label>Perfil</label><select id="ni-perfil">${(scope === "personal" ? ["Yo"] : PERFILES).map((x) => `<option>${x}</option>`).join("")}</select></div></div>
         <div class="row-actions"><button class="btn" type="button" data-action="save-idea">Guardar</button><button class="btn light" type="button" data-action="cancel-idea">Cancelar</button></div></div>` : "") +
-      `<div class="chips scroll">${["Todos", ...ESTADOS_C].map((e) => `<button type="button" class="chip ${f === e ? "on" : ""}" data-cfilter="${e}">${e}${e !== "Todos" ? `<i>${counts[e]}</i>` : ""}</button>`).join("")}</div>
-      <div class="chips scroll">${["Todos", ...Object.keys(PIL)].map((e) => `<button type="button" class="chip ${pf === e ? "on" : ""} ${PIL[e] ? PIL[e].cls + "-dot" : ""}" data-cpilar="${e}">${e === "Todos" ? "Todos los pilares" : e}</button>`).join("")}</div>
-      <div class="clist">${list.map(({ c, i }) => contentCard(c, i, arr)).join("") || `<div class="empty">Nada con estos filtros.</div>`}</div>
-      ${block("mix-" + scope, `Reparto de ${MONTHS[+mk.slice(5) - 1]}`, pill(`${tot} con fecha`, "p-line"), Object.entries(PIL).map(([k, v]) => { const c = thisMonth.filter((x) => x.c.pilar === k).length, pc = tot ? c / tot : 0; return `<div class="mixrow">${pill(k, v.cls)}<div class="bar"><i class="${v.cls}" style="width:${pc * 100}%"></i><b class="target" style="left:${v.target * 100}%"></b></div><span class="small"><b>${c}</b> · ${Math.round(pc * 100)} %</span></div>`; }).join("") + `<p class="small muted mt">La raya marca el objetivo de cada pilar.</p>`)}`;
+      `<div class="bento">
+        <div class="tile span2"><div class="eyebrow">Calendario · 14 días</div>${V.calendar(calDays(14, [arr]))}</div>
+        <div class="tile span2 donutile">
+          ${V.donut(segs, { size: 128, stroke: 18, label: scheduled.length, sub: "con fecha" })}
+          <div class="dlegend">${segs.map((s) => `<div><i style="background:${s.color}"></i><span>${s.label}</span><b>${s.v}</b><em>${Math.round((PIL[s.label].target) * 100)}%</em></div>`).join("")}<p class="small muted">Número de piezas · objetivo de reparto</p></div>
+        </div>
+      </div>
+      <div class="card pipeline">${stages.map((s) => `<button type="button" class="pstage ${f === s.e ? "on" : ""}" data-cfilter="${f === s.e ? "Todos" : s.e}"><span class="pbar"><i style="height:${Math.max((s.v / maxSt) * 100, 6)}%"></i></span><b>${s.v}</b><span>${s.e}</span></button>`).join(`<span class="parrow">${ICON.arrow}</span>`)}</div>
+      <div class="chips scroll mt">${["Todos", ...Object.keys(PIL)].map((e) => `<button type="button" class="chip ${pf === e ? "on" : ""}" data-cpilar="${e}">${PIL[e] ? `<i class="cdot" style="background:${PIL_COLOR[e]}"></i>` : ""}${e === "Todos" ? "Todos los pilares" : e}</button>`).join("")}${f !== "Todos" ? `<button type="button" class="chip on" data-cfilter="Todos">${esc(f)} ✕</button>` : ""}</div>
+      <div class="clist">${list.map(({ c, i }) => contentCard(c, i, arr)).join("") || `<div class="empty-art">${V.art.content()}<p class="muted">Nada con estos filtros.</p></div>`}</div>`;
   }
 
   /* ---------------- TESTS ---------------- */
   function vTests() {
-    return header("Tests A/B", `${pill(`${S.tests.filter((x) => x.estado === "En marcha").length} en marcha`, "p-teal")}`) +
-      `<div class="clist">${S.tests.map((t, i) => {
+    const V = window.Viz;
+    const on = S.tests.filter((x) => x.estado === "En marcha").length, dn = S.tests.filter((x) => x.estado === "Terminado").length;
+    return header("Tests A/B", "") +
+      `<div class="card labhero"><div class="lab-art">${V.art.lab()}</div><div><div class="eyebrow">Laboratorio de growth</div><div class="stepsbar">${S.tests.map((t, k) => `<div class="sb ${t.estado === "Terminado" ? "done" : t.estado === "En marcha" ? "on" : ""}"><b>${k + 1}</b><span>${esc(t.mes)}</span></div>`).join("")}</div>
+        <div class="pills mt">${pill(`${on} en marcha`, "p-teal")}${pill(`${dn} ${dn === 1 ? "terminado" : "terminados"}`, "p-good")}${pill(`${S.tests.length - on - dn} ${S.tests.length - on - dn === 1 ? "pendiente" : "pendientes"}`, "p-line")}</div></div></div>
+      <div class="clist mt">${S.tests.map((t, i) => {
         const rA = has(t.nA) && n(t.nA) > 0 && has(t.okA) ? n(t.okA) / n(t.nA) : null;
         const rB = has(t.nB) && n(t.nB) > 0 && has(t.okB) ? n(t.okB) / n(t.nB) : null;
         const small = n(t.nA) + n(t.nB) > 0 && Math.min(n(t.nA), n(t.nB)) < 30;
+        const sample = Math.min(n(t.nA), n(t.nB));
         return `<div class="ccard">
-          <div class="pills">${pill(`Test ${i + 1}`, "p-n")}${pill(esc(t.mes), "p-line")}${estadoPill(t.estado)}</div>
+          <div class="tile-head"><div class="pills">${pill(`Test ${i + 1}`, "p-n")}${pill(esc(t.mes), "p-line")}${estadoPill(t.estado)}</div><div class="ink" title="Muestra mínima por versión (30)">${V.ring(sample, 30, { size: 46, stroke: 6, label: String(sample) })}</div></div>
           <div class="ctitle">${esc(t.name)}</div>
-          <div class="vs"><div class="opt ${t.ganador === "A" ? "win" : ""}"><span>A</span>${esc(t.a)}<b>${pct(rA, 1)}</b></div><div class="opt b ${t.ganador === "B" ? "win" : ""}"><span>B</span>${esc(t.b)}<b>${pct(rB, 1)}</b></div></div>
-          ${block("test-" + i, "Resultados", pill(esc(t.metric), "p-mist"), `
+          ${V.abBars(rA, rB, { la: t.a, lb: t.b, win: t.ganador })}
+          <span class="csub">Mide: ${esc(t.metric)}</span>
+          ${block("test-" + i, "Apuntar resultados", "", `
             <div class="grid g2"><div class="field"><label>A · contactos</label><input type="number" min="0" data-bind="tests.${i}.nA" data-type="num" value="${has(t.nA) ? t.nA : ""}"></div>
             <div class="field"><label>B · contactos</label><input type="number" min="0" data-bind="tests.${i}.nB" data-type="num" value="${has(t.nB) ? t.nB : ""}"></div>
             <div class="field"><label>A · convierten</label><input type="number" min="0" data-bind="tests.${i}.okA" data-type="num" value="${has(t.okA) ? t.okA : ""}"></div>
@@ -497,26 +578,42 @@
 
   /* ---------------- OBJETIVOS ---------------- */
   function vObjetivos() {
-    const done = S.objectives.filter((o) => o.estado === "Hecho").length;
-    return header("Objetivos", pill(`${done}/${S.objectives.length} hechos`, "p-mist")) +
+    const V = window.Viz;
+    const done = S.objectives.filter((o) => o.estado === "Hecho").length, on = S.objectives.filter((o) => o.estado === "En marcha").length;
+    const dated = S.objectives.filter((o) => isIsoDate(o.fecha));
+    const t0 = isoToday();
+    const from = dated.length ? [t0, ...dated.map((o) => o.fecha)].sort()[0] : t0;
+    const to = dated.length ? dated.map((o) => o.fecha).sort().slice(-1)[0] : addDays(t0, 60);
+    return header("Objetivos", "") +
       `<div class="bento">
-        <div class="tile dark span2"><div class="eyebrow">Objetivo mensual</div><div class="big">${n(S.config.objClinicas) + n(S.config.objHospitales)}<small> demos</small></div>
-          <div class="grid g2 mt"><div class="field glass"><label>Clínicas</label><input type="number" min="0" data-bind="config.objClinicas" data-type="num" value="${esc(S.config.objClinicas)}"></div><div class="field glass"><label>Hospitales</label><input type="number" min="0" data-bind="config.objHospitales" data-type="num" value="${esc(S.config.objHospitales)}"></div></div></div>
-        <div class="tile span2"><div class="eyebrow">Referencia de partida</div><div class="grid g2"><div class="field"><label>Desde</label><input type="date" data-bind="config.baselineFrom" value="${esc(S.config.baselineFrom)}"></div><div class="field"><label>Hasta</label><input type="date" data-bind="config.baselineTo" value="${esc(S.config.baselineTo)}"></div></div></div>
+        <div class="tile dark span2 ringtile">${V.ring(done, S.objectives.length, { size: 120, stroke: 12, label: `${done}/${S.objectives.length}`, sub: "hechos", track: "rgba(255,255,255,.12)" })}
+          <div class="ringside"><div class="eyebrow">Estado</div><div class="stackbar"><i style="flex:${done};background:var(--signal)"></i><i style="flex:${on};background:#7fd8d8"></i><i style="flex:${S.objectives.length - done - on};background:rgba(255,255,255,.15)"></i></div>
+          <div class="pills">${pill(`${done} hechos`, "p-glass")}${pill(`${on} en marcha`, "p-glass")}${pill(`${S.objectives.length - done - on} pendientes`, "p-glass")}</div></div></div>
+        <div class="tile span2 objtile"><div class="obj-art">${V.art.target()}</div><div><div class="eyebrow">Objetivo mensual</div><div class="big">${n(S.config.objClinicas) + n(S.config.objHospitales)}<small> demos</small></div>
+          <div class="grid g2 mt"><div class="field"><label>Clínicas</label><input type="number" min="0" data-bind="config.objClinicas" data-type="num" value="${esc(S.config.objClinicas)}"></div><div class="field"><label>Hospitales</label><input type="number" min="0" data-bind="config.objHospitales" data-type="num" value="${esc(S.config.objHospitales)}"></div></div></div></div>
       </div>
-      <div class="card list mt">${S.objectives.map((o, i) => `<div class="orow"><div class="otext"><b>${esc(o.text)}</b><span class="pills">${pill(esc(o.meta))}${pill(esc(niceDate(o.fecha)), "p-line")}</span></div>
-        <select class="pillselect ${o.estado === "Hecho" ? "is-good" : o.estado === "En marcha" ? "is-teal" : ""}" data-bind="objectives.${i}.estado">${ESTADOS.map((e) => `<option ${e === o.estado ? "selected" : ""}>${e}</option>`).join("")}</select></div>`).join("")}</div>`;
+      <div class="card"><div class="eyebrow">Hitos con fecha</div>${V.timeline(dated.map((o) => ({ date: o.fecha, done: o.estado === "Hecho", title: o.text, major: true })), from, to, t0, { months: [] })}</div>
+      <div class="card list mt">${S.objectives.map((o, i) => `<div class="orow"><span class="sdot ${o.estado === "Hecho" ? "good" : o.estado === "En marcha" ? "teal" : ""}"></span><div class="otext"><b>${esc(o.text)}</b><span class="pills">${pill(esc(o.meta))}${pill(esc(niceDate(o.fecha)), "p-line")}</span></div>
+        <select class="pillselect ${o.estado === "Hecho" ? "is-good" : o.estado === "En marcha" ? "is-teal" : ""}" data-bind="objectives.${i}.estado">${ESTADOS.map((e) => `<option ${e === o.estado ? "selected" : ""}>${e}</option>`).join("")}</select></div>`).join("")}</div>
+      ${block("obj-base", "Referencia de partida", pill(`${shortDate(S.config.baselineFrom)} – ${shortDate(S.config.baselineTo)}`, "p-line"), `<div class="grid g2"><div class="field"><label>Desde</label><input type="date" data-bind="config.baselineFrom" value="${esc(S.config.baselineFrom)}"></div><div class="field"><label>Hasta</label><input type="date" data-bind="config.baselineTo" value="${esc(S.config.baselineTo)}"></div></div>`)}`;
   }
 
   /* ---------------- DEDICACIÓN ---------------- */
   function vDedicacion() {
+    const V = window.Viz;
     const key = S.config.plan === "20" ? "p20" : "p40";
     const plan = S.hours.reduce((s, r) => s + n(r[key]), 0), real = S.hours.reduce((s, r) => s + n(r.real), 0), anyReal = S.hours.some((r) => has(r.real));
     const max = Math.max(...S.hours.map((r) => Math.max(n(r[key]), n(r.real))), 1);
+    const pal = ["#0A1D3D", "#0A7070", "#1DBDBD", "#7fd8d8", "#9fb4d6", "#C9D7EC", "#dfe7f2"];
+    const segs = S.hours.map((r, k) => ({ label: r.bloque, v: n(r[key]), color: pal[k % pal.length] }));
     return header("Dedicación", "", `<div class="seg">${[["40", "40 h"], ["20", "20 h"]].map(([k, l]) => `<button type="button" data-plan="${k}" class="${S.config.plan === k ? "on" : ""}">${l}</button>`).join("")}</div>`) +
-      `<div class="bento"><div class="tile dark"><div class="eyebrow">Plan</div><div class="big">${plan}<small> h</small></div></div>
-        <div class="tile"><div class="eyebrow">Real</div><div class="big">${anyReal ? real : "—"}<small>${anyReal ? " h" : ""}</small></div>${anyReal ? pill(`${real - plan >= 0 ? "+" : ""}${real - plan} h`, real > plan ? "p-warn" : "p-good") : pill("sin apuntar", "p-line")}</div></div>
-      <div class="card list mt">${S.hours.map((r, i) => `<div class="hrow2"><div class="hlabel"><b>${esc(r.bloque)}</b><div class="hbars"><i class="plan" style="width:${(n(r[key]) / max) * 100}%"></i>${has(r.real) ? `<i class="real" style="width:${(n(r.real) / max) * 100}%"></i>` : ""}</div></div>
+      `<div class="bento">
+        <div class="tile span2 donutile">${V.donut(segs, { size: 150, stroke: 22, label: `${plan} h`, sub: "a la semana" })}
+          <div class="dlegend">${segs.filter((s) => s.v > 0).map((s) => `<div><i style="background:${s.color}"></i><span>${esc(s.label)}</span><b>${s.v} h</b></div>`).join("")}</div></div>
+        <div class="tile span2 objtile"><div class="obj-art">${V.art.clock()}</div><div><div class="eyebrow">Horas reales</div><div class="big">${anyReal ? real : "—"}<small>${anyReal ? " h" : ""}</small></div>
+          ${anyReal ? V.bullet(real, plan, plan) : ""}${anyReal ? pill(`${real - plan >= 0 ? "+" : ""}${real - plan} h frente al plan`, real > plan ? "p-warn" : "p-good") : pill("Apunta tus horas abajo", "p-line")}</div></div>
+      </div>
+      <div class="card list">${S.hours.map((r, i) => `<div class="hrow2"><div class="hlabel"><span class="sdot" style="background:${pal[i % pal.length]}"></span><b>${esc(r.bloque)}</b><div class="hbars"><i class="plan" style="width:${(n(r[key]) / max) * 100}%"></i>${has(r.real) ? `<i class="real" style="width:${(n(r.real) / max) * 100}%"></i>` : ""}</div></div>
         ${pill(n(r[key]) + " h", "p-mist")}<div class="hin">${numIn(`hours.${i}.real`, r.real)}</div></div>`).join("")}</div>
       <div class="legend"><span><i style="background:var(--mist)"></i>Plan</span><span><i style="background:var(--ink)"></i>Real (escribe tus horas a la derecha)</span></div>`;
   }
@@ -535,17 +632,35 @@
 
   /* ---------------- ESTRATEGIA ---------------- */
   function vEstrategia() {
+    const V = window.Viz;
+    const pil = Object.keys(PILARES).map((k) => ({ label: k, v: PILARES[k].target * 100, color: PIL_COLOR[k] }));
+    const pilP = Object.keys(PILARES_P).map((k) => ({ label: k, v: PILARES_P[k].target * 100, color: PIL_COLOR[k] }));
     return header("Estrategia", "") +
-      `<div class="tile dark"><div class="eyebrow">En una frase</div><p class="quote">El SDR consigue las demos. Yo hago que cada llamada y cada demo <b>conviertan más</b>.</p></div>
+      `<section class="hero slim"><div class="hero-txt"><div class="eyebrow">En una frase</div><p class="quote">El SDR consigue las demos. Yo hago que cada llamada y cada demo <b>conviertan más</b>.</p>
+        <div class="pills">${pill("7 demos / mes", "p-signal")}${pill("5 clínicas", "p-glass")}${pill("2 hospitales", "p-glass")}</div></div>${V.art.hero()}</section>
+      <div class="card"><div class="eyebrow">Cómo llega una venta</div>
+        <div class="flow">${[["Yo", "Marketing", "Marca y material", true], ["SDR", "Llama", "Lista ICP1"], ["Clínico", "Demo", "Flex en vivo"], ["Juan", "Cierra", "En persona"]].map(([p, r, d, me], k, a) => `<div class="fstep ${me ? "me" : ""}"><span class="fnum">${k + 1}</span><b>${p}</b><span>${r} · ${d}</span></div>${k < a.length - 1 ? `<span class="farrow">${ICON.arrow}</span>` : ""}`).join("")}</div></div>
       <div class="bento mt">
-        <div class="tile"><div class="eyebrow">Objetivo</div><div class="big">7<small> demos/mes</small></div>${pill("5 clínicas", "p-teal")} ${pill("2 hospitales", "p-mist")}</div>
-        <div class="tile"><div class="eyebrow">Prueba estrella</div><div class="big">797</div><span class="small muted">llamadas en un lunes</span></div>
-        <div class="tile span2"><div class="eyebrow">Mis 3 cifras</div><div class="pills">${pill("Demos / 100 llamadas", "p-n")}${pill("Asistencia", "p-n")}${pill("Demo → propuesta", "p-n")}</div></div>
+        <div class="tile span2"><div class="eyebrow">El embudo y mis cifras</div>${V.funnel([
+          { label: "Lista ICP1", value: "1", note: "Marketing · decisor y tipo" },
+          { label: "Llamadas", value: "2", note: "SDR · marca previa" },
+          { label: "Agendadas", value: "3", note: "① demos / 100 llamadas" },
+          { label: "Realizadas", value: "4", note: "② asistencia" },
+          { label: "Propuestas", value: "5", note: "③ demo → propuesta" },
+          { label: "Firma", pending: true, note: "Juan · objetivo a definir" },
+        ], { noConv: true })}</div>
+        <div class="tile span2">
+          <div class="eyebrow">Reparto de contenido</div>
+          <div class="twodonuts"><div>${V.donut(pil, { size: 120, stroke: 18, label: "TRABEM" })}<div class="dlegend sm">${pil.map((s) => `<div><i style="background:${s.color}"></i><span>${s.label}</span><b>${s.v}%</b></div>`).join("")}</div></div>
+          <div>${V.donut(pilP, { size: 120, stroke: 18, label: "Mi marca" })}<div class="dlegend sm">${pilP.map((s) => `<div><i style="background:${s.color}"></i><span>${s.label}</span><b>${s.v}%</b></div>`).join("")}</div></div></div>
+        </div>
       </div>
-      ${block("st-decide", "Quién decide", "", `<div class="list">${[["CEO", "Firma", "«Cada llamada sin atender es una cita perdida»"], ["Dir. médica", "Valida", "«Pacientes atendidos al momento»"], ["Gerencia / IT", "Evalúa", "«Se conecta a vuestro sistema y cumple el RGPD»"]].map(([a, b, c]) => `<div class="mrow"><span><b>${a}</b> ${pill(b, "p-line")}</span><span class="rtext">${c}</span></div>`).join("")}</div>`)}
-      ${block("st-zones", "Zonas", "", `<div class="pills">${["Murcia", "Alicante", "Valencia", "Madrid"].map((z) => pill("📍 " + z, "p-mist")).join("")}</div>`)}
-      ${block("st-proofs", "Pruebas", "", `<div class="pills">${pill("797 llamadas en un lunes", "p-n")}${pill("~90 % llamadas absorbidas*", "p-mist")}${pill("No-shows 40 → 9,4 %*", "p-mist")}${pill("100 h/mes en Volta*", "p-mist")}</div><p class="small muted mt">* Publicadas en trabem.es: confirmar antes de usar.</p>`)}
-      ${block("st-pos", "Posicionamiento", "", `<p class="quote dark-text">TRABEM FLEX atiende por voz y WhatsApp y resuelve la gestión dentro del sistema del centro.</p>`)}`;
+      <div class="bento">
+        ${[["797", "llamadas en un lunes", "p-n"], ["~90 %", "llamadas absorbidas*", "p-mist"], ["40→9,4 %", "no-shows*", "p-mist"], ["100 h", "al mes en Volta*", "p-mist"]].map(([v, l], k) => `<div class="tile ${k === 0 ? "dark" : ""} stat"><div class="big">${v}</div><span class="${k === 0 ? "" : "muted"} small">${l}</span></div>`).join("")}
+      </div>
+      <p class="small muted">* Publicadas en trabem.es: confirmar antes de usar.</p>
+      ${block("st-decide", "Quién decide y qué le decimos", "", `<div class="list">${[["CEO", "Firma", "«Cada llamada sin atender es una cita perdida»"], ["Dir. médica", "Valida", "«Pacientes atendidos al momento»"], ["Gerencia / IT", "Evalúa", "«Se conecta a vuestro sistema y cumple el RGPD»"]].map(([a, b, c]) => `<div class="mrow"><span><b>${a}</b> ${pill(b, "p-line")}</span><span class="rtext">${c}</span></div>`).join("")}</div>`)}
+      ${block("st-zones", "Zonas", "", `<div class="zones">${[["Murcia", "Base"], ["Alicante", "Proximidad"], ["Valencia", "Crecimiento"], ["Madrid", "Mayor potencial"]].map(([z, r], k) => `<div class="zone"><span class="zpin">${k + 1}</span><b>${z}</b><span>${r}</span></div>`).join("")}</div>`)}`;
   }
 
   /* ---------------- MÁS (móvil) ---------------- */

@@ -1,8 +1,8 @@
 /* Service worker: abre la app al instante y sin conexión.
    Los datos en tiempo real (Supabase) no se cachean nunca. Sube VERSION al cambiar archivos. */
-const VERSION = "angel-v5";
+const VERSION = "angel-v7";
 const SHELL = [
-  "./", "./index.html", "./styles.css", "./config.js", "./data_tareas.js", "./data_contenido.js", "./data_personal.js", "./data.js", "./sync.js", "./app.js",
+  "./", "./index.html", "./styles.css", "./config.js", "./data_tareas.js", "./data_contenido.js", "./data_personal.js", "./data.js", "./sync.js", "./viz.js", "./app.js",
   "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./icons/angel.jpg",
 ];
 
