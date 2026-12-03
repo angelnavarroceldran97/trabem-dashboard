@@ -30,15 +30,26 @@
     copy: I('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
     plus: I('<path d="M12 5v14M5 12h14"/>'),
     arrow: I('<path d="M9 6l6 6-6 6"/>'),
+    back: I('<path d="M15 6l-6 6 6 6"/>'),
+    hoy: I('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>'),
+    search: I('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'),
+    close: I('<path d="M6 6l12 12M18 6L6 18"/>'),
+    check: I('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    share: I('<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8"/><path d="M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/>'),
+    download: I('<path d="M12 3.5V15M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/>'),
+    phone: I('<path d="M6.5 3.5h3l1.5 4.5-2 1.3a11 11 0 0 0 5.7 5.7l1.3-2 4.5 1.5v3a2 2 0 0 1-2 2A16.5 16.5 0 0 1 4.5 5.5a2 2 0 0 1 2-2z"/>'),
+    doc: I('<path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M14 3.5V8h4M9 13h6M9 16.5h4"/>'),
+    trend: I('<path d="M3.5 7l6 6 4-4 7 7"/><path d="M15 16h5.5v-5.5"/>'),
+    offline: I('<path d="M3 3l18 18"/><path d="M8.5 5.6A8 8 0 0 1 19.4 13M6 8.3a8 8 0 0 0-1.7 6.2A4 4 0 0 0 8 19.5h9.5"/>'),
   };
   const NAV = [
-    { id: "resumen", label: "Inicio" }, { id: "tareas", label: "Tareas" }, { id: "semanal", label: "Semana" },
+    { id: "hoy", label: "Mi día" }, { id: "resumen", label: "Inicio" }, { id: "tareas", label: "Tareas" }, { id: "semanal", label: "Semana" },
     { id: "contenido", label: "Contenido" }, { id: "tests", label: "Tests A/B" },
     { sep: "Más" },
     { id: "objetivos", label: "Objetivos" }, { id: "dedicacion", label: "Dedicación" },
     { id: "equipo", label: "Rutinas y equipo" }, { id: "estrategia", label: "Estrategia" },
   ];
-  const TABS = [["resumen", "Inicio"], ["tareas", "Tareas"], ["semanal", "Semana"], ["contenido", "Contenido"], ["mas", "Más"]];
+  const TABS = [["hoy", "Mi día"], ["resumen", "Inicio"], ["+", ""], ["tareas", "Tareas"], ["mas", "Más"]];
 
   /* ---------------- estado ---------------- */
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -46,6 +57,7 @@
   const ui = {
     open: {}, range: "mes", openTask: null, showDone: false, cScope: "empresa", cFilter: "Todos", cPilar: "Todos",
     openContent: null, addingTask: false, addingIdea: false, openWeek: null, lastChange: null, deferred: false, month: null,
+    sheet: null, q: "", sumWeek: null, bump: null, scrollTo: null, suppressClick: false,
   };
 
   function load() {
@@ -105,7 +117,7 @@
 
   /* ---------------- guardado y sincronización ---------------- */
   const ARRAYS = ["weeks", "objectives", "tareas", "tests", "hours", "content", "personal"];
-  const MAPS = ["monthlyChecks", "routineChecks"];
+  const MAPS = ["monthlyChecks", "routineChecks", "days"];
   function cache() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignorar */ } }
   function keyOf(path) { const s = path.split("."); if (ARRAYS.includes(s[0])) return s[0] + "." + s[1]; if (MAPS.includes(s[0])) return s[0] + "." + s[1]; return "config"; }
   function save(path) { cache(); if (path && Sync && Sync.user) { const k = keyOf(path); Sync.push(k, getPath(k)); } updateStatus(true); }
@@ -240,7 +252,7 @@
     return `<details class="fold" data-key="${key}" ${isOpen ? "open" : ""}><summary><span class="bt">${title}</span><span class="bm">${meta || ""}</span><span class="chev">${ICON.arrow}</span></summary><div class="bb">${body}</div></details>`;
   }
   function header(title, pills, action) {
-    return `<header class="vh"><div><h1>${title}</h1>${pills ? `<div class="pills">${pills}</div>` : ""}</div>${action || ""}</header>`;
+    return `<header class="vh"><div><h1>${title}</h1>${pills ? `<div class="pills">${pills}</div>` : ""}</div><div class="vh-actions"><button type="button" class="ibtn light only-m" data-action="search" aria-label="Buscar">${ICON.search}</button>${action || ""}</div></header>`;
   }
   const iconBtn = (attrs, label) => `<button type="button" class="ibtn" ${attrs} aria-label="${label}">${ICON.plus}</button>`;
   function deltaPill(now, ref) {
@@ -294,11 +306,12 @@
     return `<section class="hero">
         <div class="hero-txt">
           <div class="hero-top"><div class="avatar md"><img src="icons/angel.jpg" alt="Ángel"></div><div><div class="eyebrow">${DAYS[now.getDay()]}, ${now.getDate()} de ${MONTHS[now.getMonth()]}</div><h1>Hola, Ángel</h1></div></div>
-          <div class="pills">${pill(obj - m.re > 0 ? `Faltan <b>${obj - m.re}</b> demos este mes` : "Objetivo del mes cumplido 🎉", "p-glass")}${pill(todayTasks ? `<b>${todayTasks}</b> tareas para hoy` : "Sin tareas urgentes", todayTasks ? "p-signal" : "p-glass")}${pill(`<b>${weekPosts}</b> posts esta semana`, "p-glass")}</div>
+          <div class="pills">${pill(obj - m.re > 0 ? `Faltan <b>${obj - m.re}</b> demos este mes` : "Objetivo del mes cumplido 🎉", "p-glass")}${pill(todayTasks ? `<b>${todayTasks}</b> tareas para hoy` : "Sin tareas urgentes", todayTasks ? "p-signal" : "p-glass")}${pill(`<b>${weekPosts}</b> posts esta semana`, "p-glass")}<button type="button" class="pill p-glass pbtn" data-action="summary">${ICON.share}Resumen semanal</button></div>
         </div>
         ${V.art.hero()}
-        <div class="hero-status">${statusDot()}</div>
+        <div class="hero-status">${statusDot()}<button type="button" class="ibtn glass only-m" data-action="search" aria-label="Buscar">${ICON.search}</button></div>
       </section>
+      ${alertsHtml(alerts())}
       <div class="bento">
         <a class="tile dark span2 ringtile" href="#semanal">
           ${V.ring(m.re, obj, { size: 132, stroke: 13, label: `${m.re}/${obj}`, sub: "demos", track: "rgba(255,255,255,.12)" })}
@@ -346,7 +359,7 @@
         <div class="tile span2">
           <div class="tile-head"><div class="eyebrow">Publicaciones · 14 días</div><a class="pill p-teal" href="#contenido">Contenido</a></div>
           ${V.calendar(calDays(14))}
-          ${np ? `<div class="nextpost"><div><span class="muted small">Próxima · ${shortDate(np.c.fecha)}</span><b>${esc(np.c.titulo)}</b></div>${np.c.copy ? `<button class="btn sm" type="button" data-copy="${np.arr}:${np.i}">${ICON.copy}Copiar</button>` : ""}</div>` : ""}
+          ${np ? `<div class="nextpost" data-hold="${np.arr}:${np.i}"><div><span class="muted small">Próxima · ${shortDate(np.c.fecha)}</span><b>${esc(np.c.titulo)}</b></div>${np.c.copy ? `<button class="btn sm" type="button" data-copy="${np.arr}:${np.i}">${ICON.copy}Copiar</button>` : ""}</div>` : ""}
         </div>
         <a class="tile" href="#tareas"><div class="eyebrow">Tareas</div><div class="ink center">${V.ring(tasksDone, S.tareas.length, { size: 96, stroke: 10, label: `${Math.round((tasksDone / (S.tareas.length || 1)) * 100)}%`, sub: `${tasksDone}/${S.tareas.length}` })}</div>${overdueCount() ? pill(`${overdueCount()} atrasadas`, "p-bad") : pill("Al día", "p-good")}</a>
         <a class="tile" href="#tests"><div class="eyebrow">Tests A/B</div><div class="testdots">${S.tests.map((x, k) => `<span class="tdot ${x.estado === "Terminado" ? "done" : x.estado === "En marcha" ? "on" : ""}">${k + 1}</span>`).join("")}</div><div class="pills">${pill(`${tOn} en marcha`, "p-teal")}${pill(`${tDone} ${tDone === 1 ? "hecho" : "hechos"}`, "p-good")}</div></a>
@@ -378,7 +391,7 @@
   function taskRow(i) {
     const t = S.tareas[i], open = ui.openTask === i;
     const nS = (t.pasos || []).length, nD = (t.pasosDone || []).filter(Boolean).length;
-    return `<div class="trow ${t.done ? "is-done" : ""} ${open ? "open" : ""}">
+    return `<div class="trow ${t.done ? "is-done" : ""} ${open ? "open" : ""}" ${t.done || open ? "" : `data-swipe="${i}"`}>${t.done || open ? "" : `<div class="swipe-bg"><span class="sl">${ICON.check}Hecha</span><span class="sr">Mañana${ICON.dedicacion}</span></div>`}
       <div class="thead"><input type="checkbox" class="tcheck" data-bind="tareas.${i}.done" data-type="bool" ${t.done ? "checked" : ""} aria-label="Hecha">
         <button type="button" class="tbtn" data-open-task="${i}"><span class="tt">${esc(t.titulo)}</span><span class="pills">${t.done ? pill("Hecha", "p-good") : whenPill(t.fecha)}${nS ? pill(`${nD}/${nS}`, "p-line") : ""}</span></button>
         <span class="chev ${open ? "up" : ""}">${ICON.arrow}</span></div>
@@ -419,20 +432,14 @@
         ${V.timeline(S.tareas.map((x) => ({ date: x.fecha, done: x.done, title: x.titulo, major: x.bloque === "Dirección" || x.bloque === "Medición" })), from, to, t0, { months: monthsTicks })}</div>
       </div>
       <div class="grid g2-wide mt">
-        <div class="card dark now">${t ? `
-          <div class="pills">${pill("Ahora toca", "p-signal")}${whenPill(t.fecha)}${t.dur ? pill("⏱ " + esc(t.dur), "p-glass") : ""}</div>
-          <div class="now-head"><h2 class="now-title">${esc(t.titulo)}</h2>${nS ? `<div class="nowring">${V.ring(nD, nS, { size: 72, stroke: 8, label: `${nD}/${nS}`, track: "rgba(255,255,255,.12)" })}</div>` : ""}</div>
-          ${t.porque ? `<p class="why">${esc(t.porque)}</p>` : ""}
-          ${nS ? `<details class="inner" data-key="now-steps" ${ui.open["now-steps"] !== false ? "open" : ""}><summary>Pasos<span class="chev">${ICON.arrow}</span></summary>${stepsHtml(ni, t)}</details>` : ""}
-          ${t.listo ? `<div class="done-when">✓ ${esc(t.listo)}</div>` : ""}
-          <button class="btn signal block" type="button" data-done-task="${ni}">Marcar como hecha</button>` : `<div class="empty-art">${V.art.done()}<h2 class="now-title">Todo hecho</h2><p class="why">Añade la siguiente tarea con el botón +.</p></div>`}
-        </div>
+        ${nowCard(ni)}
         <div class="card">
           <div class="card-head"><h3>Hoy</h3><div class="ink">${V.ring(rDone, ROUTINE.length, { size: 44, stroke: 6, label: `${rDone}` })}</div></div>
           <div class="chips">${todays.length ? todays.map(routineRow).join("") : `<span class="muted small">Hoy no hay rutina. ¡Descansa!</span>`}</div>
           ${block("routine-week", "Toda la semana", pill(`${rDone}/${ROUTINE.length}`, "p-line"), `<div class="chips">${ROUTINE.map((r, k) => ({ r, k })).map((x) => `<div class="rline"><span class="rday">${x.r.dia.slice(0, 3)}</span>${routineRow(x)}</div>`).join("")}</div>`)}
         </div>
       </div>
+      ${isMobile() && pend.length ? `<div class="swipehint">${ICON.check}Desliza a la derecha: hecha<span></span>A la izquierda: mañana${ICON.dedicacion}</div>` : ""}
       ${late.length ? `<div class="gl"><span class="gdot bad"></span>Atrasadas</div><div class="card list">${late.map(taskRow).join("")}</div>` : ""}
       ${soon.length ? `<div class="gl"><span class="gdot warn"></span>Próximos 7 días</div><div class="card list">${soon.map(taskRow).join("")}</div>` : ""}
       ${later.length ? block("tasks-later", "Más adelante", pill(later.length, "p-line"), `<div class="list">${later.map(taskRow).join("")}</div>`) : ""}
@@ -464,7 +471,7 @@
     const others = S.weeks.map((x, i) => ({ x, i })).filter((o) => o.i !== ci).reverse();
     const totals = agg(S.weeks);
     const from = Math.max(0, ci - 7), wk = S.weeks.slice(from, ci + 1);
-    return header("Semana", `${pill(`${shortDate(w.date)} – ${shortDate(addDays(w.date, 6))}`, "p-mist")}`) +
+    return header("Semana", `${pill(`${shortDate(w.date)} – ${shortDate(addDays(w.date, 6))}`, "p-mist")}`, `<button class="btn sm" type="button" data-action="summary">${ICON.share}Resumen</button>`) +
       `<div class="grid g2-wide">
         <div class="card">${weekEditor(ci)}</div>
         <div class="stack">
@@ -499,7 +506,7 @@
   function contentCard(c, i, arr) {
     const key = arr + ":" + i, open = ui.openContent === key;
     const p = PILARES[c.pilar] || PILARES_P[c.pilar] || { cls: "" };
-    return `<div class="ccard ${open ? "open" : ""}">
+    return `<div class="ccard ${open ? "open" : ""}" ${open ? "" : `data-hold="${key}"`}>
       <button type="button" class="chead" data-open-content="${key}">
         <span class="pills">${pill(esc(c.pilar), p.cls)}${c.fecha ? pill(shortDate(c.fecha), "p-line") : ""}${estadoPill(c.estado)}</span>
         <span class="ctitle">${esc(c.titulo)}</span>
@@ -666,20 +673,433 @@
   /* ---------------- MÁS (móvil) ---------------- */
   function vMas() {
     return header("Más", statusDot()) +
-      `<div class="card list">${NAV.filter((x) => x.id && !TABS.some(([id]) => id === x.id)).map((x) => `<a class="mrow link" href="#${x.id}"><span class="lk">${ICON[x.id]}<b>${x.label}</b></span><span class="chev">${ICON.arrow}</span></a>`).join("")}</div>
+      `<div class="quickrow"><button type="button" class="qa" data-action="search"><span class="qa-ic">${ICON.search}</span><b>Buscar</b></button><button type="button" class="qa" data-action="quick"><span class="qa-ic teal">${ICON.plus}</span><b>Registrar</b></button><button type="button" class="qa" data-action="summary"><span class="qa-ic">${ICON.share}</span><b>Resumen</b></button></div>
+      <div class="card list">${NAV.filter((x) => x.id && !TABS.some(([id]) => id === x.id)).map((x) => `<a class="mrow link" href="#${x.id}"><span class="lk">${ICON[x.id]}<b>${x.label}</b></span><span class="chev">${ICON.arrow}</span></a>`).join("")}</div>
       ${block("mas-sync", "Sincronización", "", Sync && Sync.user ? `<p class="small muted">${esc(Sync.user.email)}</p><button class="btn light block mt" type="button" data-action="signout">Cerrar sesión</button>` : `<p class="small muted">${Sync && Sync.enabled ? "Inicia sesión para sincronizar." : "Configura Supabase en config.js para tener tus datos en todos tus dispositivos."}</p>`)}
       ${block("mas-data", "Datos", "", `<div class="row-actions col"><button class="btn light block" type="button" data-action="export">Exportar</button><label class="btn light block" for="file-import">Importar</label><button class="btn light block danger" type="button" data-action="reset">Restablecer</button></div>`)}`;
   }
 
-  const RENDER = { resumen: vResumen, tareas: vTareas, semanal: vSemanal, contenido: vContenido, tests: vTests, objetivos: vObjetivos, dedicacion: vDedicacion, equipo: vEquipo, estrategia: vEstrategia, mas: vMas };
+  /* ================= USABILIDAD ================= */
+
+  /* ---------- feedback: vibración, avisos flotantes ---------- */
+  function haptic() {
+    try { if (navigator.vibrate) { navigator.vibrate(12); return; } } catch (e) { /* nada */ }
+    try { // iPhone (iOS 18+): un interruptor nativo da un toque háptico
+      let l = document.getElementById("hap");
+      if (!l) { l = document.createElement("label"); l.id = "hap"; l.setAttribute("aria-hidden", "true"); l.style.cssText = "position:fixed;left:-200px;top:0;opacity:0;pointer-events:none"; l.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(l); }
+      l.click();
+    } catch (e) { /* nada */ }
+  }
+  function toast(msg, kind) {
+    let t = document.getElementById("toast");
+    if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+    t.className = "toast " + (kind || ""); t.innerHTML = msg;
+    requestAnimationFrame(() => t.classList.add("show"));
+    clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 1700);
+  }
+  function copyText(txt, ok) {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => fallbackCopy(txt, ok)); else fallbackCopy(txt, ok);
+  }
+
+  /* ---------- MI DÍA ---------- */
+  const isWorkday = () => !["Sábado", "Domingo"].includes(todayName());
+  function dayRec(d) { return (S.days || {})[d || isoToday()] || {}; }
+  function setDay(patch) { const d = isoToday(); S.days = S.days || {}; S.days[d] = Object.assign({}, S.days[d] || {}, patch); save("days." + d); }
+  function todaysRoutine() { return ROUTINE.map((r, k) => ({ r, k })).filter(({ r }) => r.dia === todayName() || (r.dia === "Diario" && isWorkday())); }
+  function postsToday() {
+    const t = isoToday(), all = [];
+    ["content", "personal"].forEach((arr) => (S[arr] || []).forEach((c, i) => { if (!c.archived && c.fecha === t) all.push({ c, i, arr }); }));
+    return all;
+  }
+  function readyPosts() {
+    const all = [];
+    ["content", "personal"].forEach((arr) => (S[arr] || []).forEach((c, i) => { if (!c.archived && c.copy && ["Listo", "Programado", "Borrador"].includes(c.estado)) all.push({ c, i, arr }); }));
+    const rank = { Listo: 0, Programado: 0, Borrador: 1 };
+    return all.sort((p, q) => rank[p.c.estado] - rank[q.c.estado] || ((p.c.fecha || "9999") > (q.c.fecha || "9999") ? 1 : -1));
+  }
+  function dayItems() {
+    const wk = S.weeks[currentWeekIndex()].date, rc = (S.routineChecks || {})[wk] || [];
+    const items = todaysRoutine().map(({ r, k }) => ({ kind: "routine", k, wk, label: r.texto, done: !!rc[k] }));
+    postsToday().forEach(({ c, i, arr }) => items.push({ kind: "post", key: arr + ":" + i, label: "Publicar «" + c.titulo + "»", done: c.estado === "Publicado" }));
+    if (isWorkday()) items.push({ kind: "log", label: "Apuntar los números de hoy", done: !!dayRec().logged });
+    return items;
+  }
+  function nowCard(ni) {
+    const V = window.Viz, t = ni >= 0 ? S.tareas[ni] : null;
+    const nS = t ? (t.pasos || []).length : 0, nD = t ? (t.pasosDone || []).filter(Boolean).length : 0;
+    return `<div class="card dark now">${t ? `
+      <div class="pills">${pill("Ahora toca", "p-signal")}${whenPill(t.fecha)}${t.dur ? pill("⏱ " + esc(t.dur), "p-glass") : ""}</div>
+      <div class="now-head"><h2 class="now-title">${esc(t.titulo)}</h2>${nS ? `<div class="nowring">${V.ring(nD, nS, { size: 72, stroke: 8, label: `${nD}/${nS}`, track: "rgba(255,255,255,.12)" })}</div>` : ""}</div>
+      ${t.porque ? `<p class="why">${esc(t.porque)}</p>` : ""}
+      ${nS ? `<details class="inner" data-key="now-steps" ${ui.open["now-steps"] !== false ? "open" : ""}><summary>Pasos<span class="chev">${ICON.arrow}</span></summary>${stepsHtml(ni, t)}</details>` : ""}
+      ${t.listo ? `<div class="done-when">✓ ${esc(t.listo)}</div>` : ""}
+      <button class="btn signal block" type="button" data-done-task="${ni}">Marcar como hecha</button>` : `<div class="empty-art">${V.art.done()}<h2 class="now-title">Todo hecho</h2><p class="why">Añade la siguiente tarea con el botón +.</p></div>`}
+    </div>`;
+  }
+  function postCard({ c, i, arr }, suggested) {
+    const p = PILARES[c.pilar] || PILARES_P[c.pilar] || { cls: "" };
+    const txt = c.copy || "";
+    return `<div class="daypost" data-hold="${arr}:${i}">
+      <div class="pills">${pill(esc(c.pilar), p.cls)}${pill(arr === "personal" ? "Mi marca" : esc(c.perfil), "p-line")}${suggested ? pill("Sugerido", "p-warn") : estadoPill(c.estado)}</div>
+      <b class="dp-title">${esc(c.titulo)}</b>
+      ${txt ? `<p class="dp-copy">${esc(txt.slice(0, 170))}${txt.length > 170 ? "…" : ""}</p>` : ""}
+      <div class="row-actions">${txt ? `<button class="btn sm" type="button" data-copy="${arr}:${i}">${ICON.copy}Copiar</button>` : ""}${c.estado !== "Publicado" ? `<button class="btn sm light" type="button" data-publish="${arr}:${i}">${ICON.check}Ya publicado</button>` : pill("Publicado ✓", "p-good")}</div>
+    </div>`;
+  }
+  function vHoy() {
+    const V = window.Viz, now = new Date();
+    const items = dayItems(), dn = items.filter((x) => x.done).length, all = items.length;
+    const closed = all > 0 && dn === all;
+    const ni = nextTaskIndex();
+    const posts = postsToday(), ready = posts.length ? [] : readyPosts().slice(0, 1);
+    const w = S.weeks[currentWeekIndex()], ws = weekStats(w);
+    const row = (x) => {
+      const inner = `<span class="dbox">${x.done ? ICON.check : ""}</span><span class="dl">${esc(x.label)}</span>`;
+      if (x.kind === "routine") return `<label class="dayitem ${x.done ? "done" : ""}"><input type="checkbox" data-routine="${x.wk}" data-idx="${x.k}" ${x.done ? "checked" : ""}>${inner}</label>`;
+      if (x.kind === "post") return `<button type="button" class="dayitem ${x.done ? "done" : ""}" ${x.done ? "" : `data-publish="${x.key}"`}>${inner}</button>`;
+      return `<button type="button" class="dayitem ${x.done ? "done" : ""}" data-action="quick">${inner}${x.done ? "" : `<span class="chev">${ICON.arrow}</span>`}</button>`;
+    };
+    return `<section class="hero slim dayhero">
+        <div class="hero-txt"><div class="eyebrow">${DAYS[now.getDay()]}, ${now.getDate()} de ${MONTHS[now.getMonth()]}</div>
+          <h1>${closed ? "Día cerrado" : now.getHours() < 14 ? "Buenos días, Ángel" : "Mi día"}</h1>
+          <div class="pills">${pill(all ? `<b>${dn} de ${all}</b> hecho` : "Día libre", closed ? "p-signal" : "p-glass")}${pill(`<b>${n(w.llamadas)}</b> llamadas esta semana`, "p-glass")}</div></div>
+        <div class="dayring">${V.ring(dn, all || 1, { size: 116, stroke: 12, label: all ? `${dn}/${all}` : "—", sub: "hoy", track: "rgba(255,255,255,.14)" })}</div>
+        <div class="hero-status"><button type="button" class="ibtn glass" data-action="search" aria-label="Buscar">${ICON.search}</button></div>
+      </section>
+      ${alertsHtml(alerts())}
+      ${closed ? `<div class="card closed">${V.art.done()}<div><h3>¡Día cerrado!</h3><p class="muted">Lo de hoy está hecho. Si te sobra tiempo, adelanta la tarea que toca.</p></div></div>` : ""}
+      <div class="grid g2-wide">
+        <div class="stack">
+          <div class="card"><div class="card-head"><h3>Checklist de hoy</h3>${pill(`${dn}/${all}`, closed ? "p-good" : "p-line")}</div>
+            <div class="daylist">${items.length ? items.map(row).join("") : `<p class="muted small">Fin de semana: nada obligatorio.</p>`}</div></div>
+          ${nowCard(ni)}
+        </div>
+        <div class="stack">
+          <div class="card"><div class="card-head"><h3>Post de hoy</h3><a class="pill p-teal" href="#contenido">Contenido</a></div>
+            ${posts.length ? posts.map((p) => postCard(p)).join("") : ready.length ? `<p class="muted small mb">Hoy no hay nada programado. Este está listo:</p>${postCard(ready[0], true)}` : `<p class="muted small">No hay posts listos. Escribe uno en Contenido.</p>`}</div>
+          <button class="card logcard" type="button" data-action="quick">
+            <div class="lc-body"><div class="eyebrow">Números de esta semana</div>
+              <div class="trio"><div><b>${n(w.llamadas)}</b><span>llamadas</span></div><div><b>${ws.ag}</b><span>agendadas</span></div><div><b>${ws.re}</b><span>realizadas</span></div></div></div>
+            <span class="ibtn">${ICON.plus}</span></button>
+          <button class="btn light block" type="button" data-action="summary">${ICON.share}Resumen semanal para Juan</button>
+        </div>
+      </div>`;
+  }
+
+  /* ---------- AVISOS ---------- */
+  function alerts() {
+    const out = [], t = isoToday(), d = new Date();
+    const mk = currentMonthKey(), m = agg(weeksInMonth(mk));
+    const obj = n(S.config.objClinicas) + n(S.config.objHospitales);
+    if (mk === monthKey(t) && obj && d.getDate() >= 7) {
+      const dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      const gap = Math.floor(obj * (d.getDate() / dim) - m.re);
+      if (gap >= 1) out.push({ lvl: gap >= 2 ? "bad" : "warn", icon: "trend", text: `Vas ${gap} ${gap === 1 ? "demo" : "demos"} por debajo del ritmo del mes`, href: "#semanal" });
+    }
+    const pub = [];
+    ["content", "personal"].forEach((a) => (S[a] || []).forEach((c) => { if (!c.archived && c.estado === "Publicado" && c.fecha && c.fecha <= t) pub.push(c.fecha); }));
+    const last = pub.sort().slice(-1)[0];
+    if (last) {
+      const days = Math.round((Date.parse(t) - Date.parse(last)) / 864e5);
+      if (days >= 3) out.push({ lvl: days >= 5 ? "bad" : "warn", icon: "contenido", text: `${days} días sin publicar`, href: "#contenido" });
+    }
+    S.tests.forEach((x, k) => { if (x.estado === "En marcha" && n(x.nA) >= 30 && n(x.nB) >= 30) out.push({ lvl: "info", icon: "tests", text: `El test ${k + 1} ya tiene muestra: decide ganador`, href: "#tests" }); });
+    const od = overdueCount();
+    if (od) out.push({ lvl: od >= 3 ? "bad" : "warn", icon: "dedicacion", text: `${od} ${od === 1 ? "tarea atrasada" : "tareas atrasadas"}`, href: "#tareas" });
+    const w = S.weeks[currentWeekIndex()], dow = d.getDay();
+    if (!hasData(w) && (dow >= 3 || dow === 0)) out.push({ lvl: "warn", icon: "semanal", text: "Aún no has apuntado números esta semana", action: "quick" });
+    const base = baseline(), rec = agg(lastWeeks(4));
+    if (base.att != null && rec.att != null && rec.att < base.att * 0.9) out.push({ lvl: "warn", icon: "equipo", text: "La asistencia a demos está bajando", href: "#semanal" });
+    if (!out.length) out.push({ lvl: "good", icon: "check", text: "Todo en orden: vas a buen ritmo" });
+    return out;
+  }
+  function alertsHtml(list) {
+    return `<div class="alerts">${list.map((a) => {
+      const inner = `<span class="al-ic">${ICON[a.icon] || ICON.check}</span><span class="al-t">${esc(a.text)}</span>${a.href || a.action ? `<span class="chev">${ICON.arrow}</span>` : ""}`;
+      return a.action ? `<button type="button" class="alert al-${a.lvl}" data-action="${a.action}">${inner}</button>` : a.href ? `<a class="alert al-${a.lvl}" href="${a.href}">${inner}</a>` : `<div class="alert al-${a.lvl}">${inner}</div>`;
+    }).join("")}</div>`;
+  }
+
+  /* ---------- HOJAS (registro, resumen, buscador) ---------- */
+  function sheetFrame(kind, title, eyebrow, body, fresh) {
+    return `<div class="sheet-wrap ${kind === "search" ? "top" : ""} ${fresh ? "anim" : ""}" data-close-sheet><div class="sheet sheet-${kind}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="grab"></div>
+      ${title ? `<div class="sheet-head"><div>${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ""}<h2>${title}</h2></div><button class="ibtn light" type="button" data-close-sheet aria-label="Cerrar">${ICON.close}</button></div>` : ""}
+      ${body}</div></div>`;
+  }
+  function quickSheet(fresh) {
+    const wi = currentWeekIndex(), w = S.weeks[wi], P = (f) => `weeks.${wi}.${f}`;
+    const tile = (f, label, tag, ic, cls) => `<div class="qtile ${cls || ""} ${ui.bump === P(f) ? "bump" : ""}">
+        <button type="button" class="qmain" data-step="${P(f)}" data-delta="1" data-log="${esc(label)}"><span class="qic">${ic}</span><b>${n(w[f])}</b><span class="ql">${label}</span>${tag ? `<em>${tag}</em>` : ""}</button>
+        <div class="qside">${f === "llamadas" ? `<button type="button" class="qten" data-step="${P(f)}" data-delta="10" data-log="10 llamadas">+10</button>` : ""}<button type="button" class="qminus" data-step="${P(f)}" data-delta="-1" aria-label="Restar ${label}">−</button></div></div>`;
+    const ready = readyPosts().slice(0, 3);
+    const body = `<div class="qgrid">
+        ${tile("llamadas", "Llamadas", "del SDR", ICON.phone, "wide")}
+        ${tile("agC", "Agendada", "clínica", ICON.semanal)}${tile("agH", "Agendada", "hospital", ICON.semanal)}
+        ${tile("reC", "Demo hecha", "clínica", ICON.check)}${tile("reH", "Demo hecha", "hospital", ICON.check)}
+        ${tile("prop", "Propuesta", "enviada", ICON.doc, "wide")}
+      </div>
+      ${ready.length ? `<div class="eyebrow mt">¿Has publicado algo?</div><div class="qposts">${ready.map(({ c, i, arr }) => `<button type="button" class="qpost" data-publish="${arr}:${i}"><span class="cdot" style="background:${PIL_COLOR[c.pilar] || "#C9D7EC"}"></span><span class="qpt">${esc(c.titulo)}</span><span class="pill p-teal">Publicado</span></button>`).join("")}</div>` : ""}
+      <button class="btn block mt" type="button" data-close-sheet>Listo</button>`;
+    return sheetFrame("quick", "Registro rápido", `Semana del ${shortDate(w.date)} · toca para sumar`, body, fresh);
+  }
+
+  function summaryWeekDefault() {
+    const ci = currentWeekIndex(), dow = new Date().getDay();
+    return (dow === 1 || dow === 2) && ci > 0 && hasData(S.weeks[ci - 1]) ? ci - 1 : ci;
+  }
+  function weekSummary(wi) {
+    const w = S.weeks[wi], st = weekStats(w), base = baseline();
+    const t0 = w.date, t1 = addDays(t0, 7);
+    const mk = monthKey(t0), m = agg(weeksInMonth(mk)), obj = n(S.config.objClinicas) + n(S.config.objHospitales);
+    const posts = []; ["content", "personal"].forEach((a) => (S[a] || []).forEach((c) => { if (!c.archived && c.estado === "Publicado" && c.fecha >= t0 && c.fecha < t1) posts.push(c); }));
+    const tests = S.tests.map((x, k) => x.estado === "Terminado" ? `Test ${k + 1} terminado${x.ganador ? ` (gana ${x.ganador})` : ""}` : x.estado === "En marcha" ? `Test ${k + 1} en marcha` : null).filter(Boolean);
+    const ni = nextTaskIndex(), next = ni >= 0 ? S.tareas[ni].titulo : null;
+    const range = `${shortDate(t0)} – ${shortDate(addDays(t0, 6))}`;
+    const lines = [
+      `*Resumen semana ${range}* · Marketing Trabem Flex`, "",
+      `📞 Llamadas: ${n(w.llamadas)}`,
+      `📅 Demos agendadas: ${st.ag} (${n(w.agC)} clínicas · ${n(w.agH)} hospitales)`,
+      `✅ Demos realizadas: ${st.re} (${n(w.reC)} clínicas · ${n(w.reH)} hospitales)`,
+      `📄 Propuestas: ${n(w.prop)}`,
+      `📈 Agendadas por cada 100 llamadas: ${dec(st.rate)}${base.rate != null ? ` (referencia ${dec(base.rate)})` : ""}`, "",
+      `🎯 ${MONTHS[+mk.slice(5) - 1][0].toUpperCase() + MONTHS[+mk.slice(5) - 1].slice(1)}: ${m.re} de ${obj} demos`,
+      `✍️ Publicaciones: ${posts.length}${posts.length ? " · " + posts.slice(0, 3).map((c) => c.titulo).join(" · ") : ""}`,
+      tests.length ? `🧪 ${tests.join(" · ")}` : null,
+      w.notas ? `📝 ${w.notas}` : null,
+      next ? `➡️ Siguiente paso: ${next}` : null,
+    ].filter((x) => x !== null);
+    return { w, st, base, m, obj, mk, posts, tests, next, range, text: lines.join("\n") };
+  }
+  function summarySheet(fresh) {
+    if (ui.sumWeek == null) ui.sumWeek = summaryWeekDefault();
+    const wi = Math.max(0, Math.min(ui.sumWeek, S.weeks.length - 1)), s = weekSummary(wi), V = window.Viz;
+    const canShare = !!(navigator.share);
+    const body = `<div class="sumnav"><button type="button" class="ibtn light" data-sumweek="-1" ${wi === 0 ? "disabled" : ""} aria-label="Semana anterior">${ICON.back}</button><b>${s.range}</b><button type="button" class="ibtn light" data-sumweek="1" ${wi >= S.weeks.length - 1 ? "disabled" : ""} aria-label="Semana siguiente">${ICON.arrow}</button></div>
+      <div class="sumcard">
+        <div class="sc-top"><div><div class="eyebrow">Resumen semanal</div><b>${s.range}</b></div><div class="sc-ring">${V.ring(s.m.re, s.obj, { size: 74, stroke: 8, label: `${s.m.re}/${s.obj}`, sub: "mes", track: "rgba(255,255,255,.14)" })}</div></div>
+        <div class="sc-kpis"><div><b>${n(s.w.llamadas)}</b><span>llamadas</span></div><div><b>${s.st.ag}</b><span>agendadas</span></div><div><b>${s.st.re}</b><span>realizadas</span></div><div><b>${n(s.w.prop)}</b><span>propuestas</span></div></div>
+        <div class="pills">${pill(`${dec(s.st.rate)} / 100 llamadas`, "p-glass")}${pill(`${s.posts.length} posts`, "p-glass")}${s.next ? pill("Siguiente: " + esc(s.next), "p-signal") : ""}</div>
+      </div>
+      <details class="fold" data-key="sum-text"><summary><span class="bt">Ver el texto</span><span class="chev">${ICON.arrow}</span></summary><div class="bb"><pre class="sumtext">${esc(s.text)}</pre></div></details>
+      <div class="sumactions">
+        ${canShare ? `<button class="btn block" type="button" data-action="sum-share">${ICON.share}Compartir</button>` : ""}
+        <button class="btn ${canShare ? "light" : ""} block" type="button" data-action="sum-copy">${ICON.copy}Copiar texto</button>
+        <button class="btn light block" type="button" data-action="sum-image">${ICON.download}Descargar imagen</button>
+      </div>`;
+    return sheetFrame("summary", "Resumen para Juan", "Listo para WhatsApp o la reunión", body, fresh);
+  }
+  function rr(x, X, Y, W, H, R) { x.beginPath(); if (x.roundRect) x.roundRect(X, Y, W, H, R); else { x.moveTo(X + R, Y); x.arcTo(X + W, Y, X + W, Y + H, R); x.arcTo(X + W, Y + H, X, Y + H, R); x.arcTo(X, Y + H, X, Y, R); x.arcTo(X, Y, X + W, Y, R); x.closePath(); } }
+  async function summaryImage(s) {
+    try { await document.fonts.ready; } catch (e) { /* nada */ }
+    const c = document.createElement("canvas"); c.width = 1080; c.height = 1350; const x = c.getContext("2d");
+    const F = (wt, sz) => `${wt} ${sz}px Inter, -apple-system, system-ui, sans-serif`;
+    let g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, "#0A1D3D"); g.addColorStop(1, "#0f2a52"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+    g = x.createRadialGradient(1020, 0, 0, 1020, 0, 760); g.addColorStop(0, "rgba(29,189,189,.38)"); g.addColorStop(1, "rgba(29,189,189,0)"); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+    x.fillStyle = "#9fb2cf"; x.font = F(700, 28); x.fillText("TRABEM FLEX · MARKETING", 80, 118);
+    x.fillStyle = "#fff"; x.font = F(800, 76); x.fillText("Resumen semanal", 80, 208);
+    x.font = F(700, 30); const rw = x.measureText(s.range).width + 48; rr(x, 80, 240, rw, 56, 28); x.fillStyle = "#1DBDBD"; x.fill(); x.fillStyle = "#0A1D3D"; x.fillText(s.range, 104, 279);
+    // anillo del mes
+    const cx = 900, cy = 220, R = 90, p = s.obj ? Math.min(s.m.re / s.obj, 1) : 0;
+    x.lineWidth = 20; x.lineCap = "round"; x.strokeStyle = "rgba(255,255,255,.14)"; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.stroke();
+    x.strokeStyle = "#1DBDBD"; x.beginPath(); x.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); x.stroke();
+    x.fillStyle = "#fff"; x.textAlign = "center"; x.font = F(800, 44); x.fillText(`${s.m.re}/${s.obj}`, cx, cy + 8); x.font = F(600, 22); x.fillStyle = "#9fb2cf"; x.fillText("demos mes", cx, cy + 42); x.textAlign = "left";
+    // KPIs
+    const k = [["Llamadas", n(s.w.llamadas)], ["Agendadas", s.st.ag], ["Realizadas", s.st.re], ["Propuestas", n(s.w.prop)]];
+    k.forEach(([l, v], i) => { const X = 80 + (i % 2) * 470, Y = 350 + Math.floor(i / 2) * 200; rr(x, X, Y, 450, 180, 32); x.fillStyle = "rgba(255,255,255,.07)"; x.fill(); x.fillStyle = "#fff"; x.font = F(800, 84); x.fillText(String(v), X + 36, Y + 108); x.fillStyle = "#9fb2cf"; x.font = F(600, 28); x.fillText(l, X + 36, Y + 150); });
+    // embudo
+    x.fillStyle = "#9fb2cf"; x.font = F(700, 26); x.fillText("EMBUDO DE LA SEMANA", 80, 800);
+    const f = [["Llamadas", n(s.w.llamadas)], ["Agendadas", s.st.ag], ["Realizadas", s.st.re], ["Propuestas", n(s.w.prop)]], mx = Math.max(f[0][1], 1), cols = ["#C9D7EC", "#8EDBDB", "#1DBDBD", "#0A7070"];
+    f.forEach(([l, v], i) => { const Y = 830 + i * 76, W = Math.max((v / mx) * 700, 60); rr(x, 80, Y, W, 56, 18); x.fillStyle = cols[i]; x.fill(); x.fillStyle = i < 3 ? "#0A1D3D" : "#fff"; x.font = F(800, 28); x.fillText(String(v), 100, Y + 38); x.fillStyle = "#fff"; x.font = F(600, 26); x.fillText(l, 80 + W + 20, Y + 37);
+      if (i > 0 && f[i - 1][1] > 0) { const cv = Math.round((v / f[i - 1][1]) * 100) + "%"; x.font = F(800, 24); x.textAlign = "right"; x.fillStyle = "#1DBDBD"; x.fillText(cv, 1000, Y + 37); x.textAlign = "left"; } });
+    // siguiente paso
+    if (s.next) { rr(x, 80, 1160, 920, 96, 28); x.fillStyle = "rgba(29,189,189,.16)"; x.fill(); x.fillStyle = "#1DBDBD"; x.font = F(800, 22); x.fillText("SIGUIENTE PASO", 112, 1198); x.fillStyle = "#fff"; x.font = F(700, 30); let tt = s.next; while (x.measureText(tt).width > 850 && tt.length > 4) tt = tt.slice(0, -2); if (tt !== s.next) tt += "…"; x.fillText(tt, 112, 1238); }
+    x.fillStyle = "#5f7396"; x.font = F(600, 22); x.fillText(`Dashboard Ángel · ${dec(s.st.rate)} agendadas por 100 llamadas · ${s.posts.length} posts`, 80, 1306);
+    return new Promise((res) => c.toBlob((b) => res(b), "image/png"));
+  }
+  function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+
+  /* buscador */
+  const norm = (s) => String(s || "").normalize("NFC").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  function hl(text, q) {
+    const raw = String(text || "").normalize("NFC"), i = q ? norm(raw).indexOf(q) : -1;
+    return i < 0 ? esc(raw) : esc(raw.slice(0, i)) + "<mark>" + esc(raw.slice(i, i + q.length)) + "</mark>" + esc(raw.slice(i + q.length));
+  }
+  function searchResults(qRaw) {
+    const q = norm(qRaw).trim();
+    if (q.length < 2) return `<div class="ssug"><span class="muted small">Prueba con</span>${["hospitales", "vídeo", "SDR", "LinkedIn", "IA"].map((s) => `<button type="button" class="chip" data-q="${s}">${s}</button>`).join("")}</div>`;
+    const terms = q.split(/\s+/).filter(Boolean), first = terms[0];
+    const ok = (...f) => { const h = norm(f.join(" ")); return terms.every((t) => h.includes(t)); };
+    const groups = [];
+    const tk = S.tareas.map((t, i) => ({ t, i })).filter(({ t }) => ok(t.titulo, t.porque, (t.pasos || []).join(" "), t.notas, t.bloque));
+    if (tk.length) groups.push(["Tareas", tk.map(({ t, i }) => ({ ref: "task|" + i, icon: "tareas", title: t.titulo, sub: t.done ? "Hecha" : t.fecha ? shortDate(t.fecha) : "Sin fecha", done: t.done }))]);
+    [["content", "Contenido TRABEM"], ["personal", "Mi marca"]].forEach(([arr, lab]) => {
+      const r = (S[arr] || []).map((c, i) => ({ c, i })).filter(({ c }) => !c.archived && ok(c.titulo, c.copy, c.pilar, c.formato, c.perfil));
+      if (r.length) groups.push([lab, r.map(({ c, i }) => ({ ref: "content|" + arr + ":" + i, icon: "contenido", title: c.titulo, sub: `${c.pilar} · ${c.estado}${c.fecha ? " · " + shortDate(c.fecha) : ""}`, dot: PIL_COLOR[c.pilar] }))]);
+    });
+    const ob = S.objectives.map((o, i) => ({ o, i })).filter(({ o }) => ok(o.text, o.meta, o.quien));
+    if (ob.length) groups.push(["Objetivos", ob.map(({ o, i }) => ({ ref: "obj|" + i, icon: "objetivos", title: o.text, sub: o.estado }))]);
+    const ts = S.tests.map((t, i) => ({ t, i })).filter(({ t }) => ok(t.name, t.a, t.b, t.metric, t.fase));
+    if (ts.length) groups.push(["Tests A/B", ts.map(({ t, i }) => ({ ref: "test|" + i, icon: "tests", title: t.name, sub: `Test ${i + 1} · ${t.estado}` }))]);
+    if (!groups.length) return `<div class="sempty">${window.Viz.art.content()}<p class="muted">Nada con «${esc(qRaw)}».</p></div>`;
+    return groups.map(([g, list]) => `<div class="sgroup-h"><span>${g}</span><em>${list.length}</em></div><div class="slist">${list.slice(0, 6).map((r) => `<button type="button" class="sres ${r.done ? "done" : ""}" data-sres="${r.ref}"><span class="sic">${r.dot ? `<i class="cdot" style="background:${r.dot}"></i>` : ICON[r.icon]}</span><span class="st"><b>${hl(r.title, first)}</b><span>${esc(r.sub)}</span></span><span class="chev">${ICON.arrow}</span></button>`).join("")}${list.length > 6 ? `<div class="muted small smore">y ${list.length - 6} más</div>` : ""}</div>`).join("");
+  }
+  function searchSheet(fresh) {
+    const body = `<div class="sbox">${ICON.search}<input id="q" type="search" placeholder="Busca tareas, posts, objetivos…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(ui.q || "")}"><button class="ibtn light" type="button" data-close-sheet aria-label="Cerrar">${ICON.close}</button></div>
+      <div id="sresults">${searchResults(ui.q)}</div>`;
+    return sheetFrame("search", "", "", body, fresh);
+  }
+  function renderSheet() {
+    let host = document.getElementById("sheet");
+    if (!host) { host = document.createElement("div"); host.id = "sheet"; document.body.appendChild(host); }
+    if (!ui.sheet) { host.innerHTML = ""; host.dataset.kind = ""; document.body.classList.remove("locked"); return; }
+    if (ui.sheet === "search" && host.querySelector("#q")) return;
+    const fresh = host.dataset.kind !== ui.sheet, prev = host.querySelector(".sheet"), sy = prev ? prev.scrollTop : 0;
+    host.dataset.kind = ui.sheet;
+    host.innerHTML = ui.sheet === "quick" ? quickSheet(fresh) : ui.sheet === "summary" ? summarySheet(fresh) : searchSheet(fresh);
+    const nx = host.querySelector(".sheet"); if (nx && !fresh) nx.scrollTop = sy;
+    document.body.classList.add("locked");
+    ui.bump = null;
+  }
+  function openSheet(kind) {
+    ui.sheet = kind; if (kind === "summary") ui.sumWeek = null;
+    renderSheet();
+    if (kind === "search") { const q = document.getElementById("q"); if (q) { q.focus(); q.select(); } }
+  }
+  function closeSheet() { ui.sheet = null; renderSheet(); }
+  function go(view) { if (currentView() === view) render(); else location.hash = view; }
+
+  document.addEventListener("input", (e) => {
+    if (e.target.id === "q") { ui.q = e.target.value; const r = document.getElementById("sresults"); if (r) r.innerHTML = searchResults(ui.q); }
+  });
+  document.addEventListener("keydown", (e) => {
+    const k = e.key;
+    if ((e.metaKey || e.ctrlKey) && k.toLowerCase() === "k") { e.preventDefault(); ui.sheet === "search" ? closeSheet() : openSheet("search"); return; }
+    if (k === "Escape" && ui.sheet) { closeSheet(); return; }
+    if (k === "/" && !ui.sheet && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) { e.preventDefault(); openSheet("search"); }
+    if (k === "Enter" && e.target.id === "q") { const b = document.querySelector("#sresults .sres"); if (b) b.click(); }
+  });
+
+  /* clics de las funciones nuevas: se atienden antes que el resto */
+  document.addEventListener("click", (e) => {
+    if (ui.suppressClick) { ui.suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
+    const wrap = e.target.closest(".sheet-wrap");
+    if (wrap && (e.target === wrap || e.target.closest("button[data-close-sheet]"))) { e.preventDefault(); e.stopPropagation(); closeSheet(); return; }
+    const sr = e.target.closest("[data-sres]");
+    if (sr) {
+      e.preventDefault(); e.stopPropagation();
+      const [kind, ref] = sr.dataset.sres.split("|"); ui.sheet = null; ui.q = ""; renderSheet();
+      if (kind === "task") { const i = +ref; ui.openTask = i; ui.open["tasks-later"] = true; ui.open["tasks-done"] = true; ui.scrollTo = `[data-open-task="${i}"]`; go("tareas"); }
+      else if (kind === "content") { ui.openContent = ref; ui.cScope = ref.startsWith("personal") ? "personal" : "empresa"; ui.cFilter = "Todos"; ui.cPilar = "Todos"; ui.scrollTo = `.ccard.open`; go("contenido"); }
+      else if (kind === "obj") go("objetivos");
+      else if (kind === "test") { ui.open["test-" + ref] = true; ui.scrollTo = `details[data-key="test-${ref}"]`; go("tests"); }
+      return;
+    }
+    const qb = e.target.closest("[data-q]");
+    if (qb) { const q = document.getElementById("q"); if (q) { q.value = qb.dataset.q; ui.q = qb.dataset.q; document.getElementById("sresults").innerHTML = searchResults(ui.q); q.focus(); } return; }
+    const b = e.target.closest("button,a"); if (!b) return;
+    const d = b.dataset;
+    if (d.publish) {
+      e.preventDefault(); e.stopPropagation();
+      const [arr, i] = d.publish.split(":"), c = S[arr][+i];
+      c.estado = "Publicado"; c.fecha = isoToday();
+      save(arr + "." + i); haptic(); toast(`${ICON.check}Publicado: ${esc(c.titulo)}`, "good"); render(true); return;
+    }
+    if (d.sumweek) { e.preventDefault(); e.stopPropagation(); ui.sumWeek = Math.max(0, Math.min((ui.sumWeek == null ? summaryWeekDefault() : ui.sumWeek) + Number(d.sumweek), S.weeks.length - 1)); renderSheet(); return; }
+    const act = d.action;
+    if (!act) return;
+    if (act === "quick" || act === "search" || act === "summary") { e.preventDefault(); e.stopPropagation(); haptic(); openSheet(act); return; }
+    if (act === "sum-copy") { e.stopPropagation(); const s = weekSummary(ui.sumWeek); copyText(s.text, () => { haptic(); toast(`${ICON.check}Texto copiado`, "good"); }); return; }
+    if (act === "sum-image" || act === "sum-share") {
+      e.stopPropagation(); const s = weekSummary(ui.sumWeek); b.disabled = true;
+      summaryImage(s).then(async (blob) => {
+        b.disabled = false; const name = `resumen-semana-${s.w.date}.png`;
+        if (act === "sum-share") {
+          try {
+            const file = new File([blob], name, { type: "image/png" });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text: s.text });
+            else await navigator.share({ title: "Resumen semanal", text: s.text });
+          } catch (err) { /* cancelado */ }
+        } else { download(blob, name); toast(`${ICON.download}Imagen descargada`, "good"); }
+      });
+      return;
+    }
+  }, true);
+
+  /* ---------- GESTOS (iPhone) ---------- */
+  let swp = null, hold = null;
+  document.addEventListener("touchstart", (e) => {
+    const p = e.touches[0];
+    const row = e.target.closest(".trow[data-swipe]");
+    if (row && !e.target.closest("input,textarea,select,.tbody")) swp = { row, i: +row.dataset.swipe, x: p.clientX, y: p.clientY, dx: 0, on: false };
+    const h = e.target.closest("[data-hold]");
+    if (h && !e.target.closest("input,textarea,select,.cbody,button.btn")) {
+      hold = { el: h, x: p.clientX, y: p.clientY, armed: false };
+      hold.t = setTimeout(() => { if (!hold) return; hold.armed = true; h.classList.add("armed"); haptic(); }, 420);
+    }
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    const p = e.touches[0];
+    if (hold && (Math.abs(p.clientX - hold.x) > 10 || Math.abs(p.clientY - hold.y) > 10)) { clearTimeout(hold.t); hold.el.classList.remove("armed"); hold = null; }
+    if (!swp) return;
+    const dx = p.clientX - swp.x, dy = p.clientY - swp.y;
+    if (!swp.on) {
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) { swp.on = true; swp.row.classList.add("swiping"); }
+      else if (Math.abs(dy) > 10) { swp = null; return; }
+    }
+    if (swp && swp.on) {
+      e.preventDefault();
+      swp.dx = Math.max(-140, Math.min(140, dx));
+      const r = swp.row; r.style.setProperty("--dx", swp.dx + "px");
+      r.classList.toggle("dir-r", swp.dx > 0); r.classList.toggle("dir-l", swp.dx < 0);
+      const armed = Math.abs(swp.dx) > 84; if (armed !== r.classList.contains("armed")) { r.classList.toggle("armed", armed); if (armed) haptic(); }
+    }
+  }, { passive: false });
+  document.addEventListener("touchend", () => {
+    if (hold) {
+      clearTimeout(hold.t);
+      if (hold.armed) {
+        const [arr, i] = hold.el.dataset.hold.split(":"), c = S[arr][+i];
+        ui.suppressClick = true; setTimeout(() => { ui.suppressClick = false; }, 450);
+        const el = hold.el;
+        if (c && c.copy) copyText(c.copy, () => { toast(`${ICON.copy}Texto copiado`, "good"); });
+        else toast("Este post aún no tiene texto");
+        setTimeout(() => el.classList.remove("armed"), 250);
+      }
+      hold = null;
+    }
+    if (swp) {
+      const s = swp; swp = null;
+      if (s.on) {
+        ui.suppressClick = true; setTimeout(() => { ui.suppressClick = false; }, 350);
+        const t = S.tareas[s.i];
+        if (s.dx > 84) { t.done = true; t.pasosDone = (t.pasos || []).map(() => true); save("tareas." + s.i); toast(`${ICON.check}Hecha: ${esc(t.titulo)}`, "good"); render(true); return; }
+        if (s.dx < -84) { t.fecha = addDays(isoToday(), 1); save("tareas." + s.i); toast(`${ICON.dedicacion}Pasada a mañana`); render(true); return; }
+        s.row.classList.add("back"); s.row.style.setProperty("--dx", "0px");
+        setTimeout(() => s.row.classList.remove("swiping", "dir-r", "dir-l", "armed", "back"), 220);
+      }
+    }
+  });
+
+  /* ---------- SIN CONEXIÓN ---------- */
+  function netBanner(state) {
+    let b = document.getElementById("net");
+    if (!b) { b = document.createElement("div"); b.id = "net"; b.setAttribute("role", "status"); document.body.appendChild(b); }
+    if (state === "off") { b.className = "net show off"; b.innerHTML = `${ICON.offline}<span>Sin conexión · lo que apuntes se guarda aquí y se sube al volver</span>`; }
+    else { b.className = "net show on"; b.innerHTML = `${ICON.check}<span>Conexión recuperada · sincronizando</span>`; clearTimeout(b._t); b._t = setTimeout(() => (b.className = "net"), 2400); }
+  }
+  window.addEventListener("offline", () => netBanner("off"));
+  window.addEventListener("online", () => netBanner("on"));
+
+  const RENDER = { hoy: vHoy, resumen: vResumen, tareas: vTareas, semanal: vSemanal, contenido: vContenido, tests: vTests, objetivos: vObjetivos, dedicacion: vDedicacion, equipo: vEquipo, estrategia: vEstrategia, mas: vMas };
 
   /* ---------------- render ---------------- */
-  function currentView() { let h = location.hash.replace("#", ""); if (h === "plan") h = "tareas"; return RENDER[h] ? h : "resumen"; }
+  function currentView() { let h = location.hash.replace("#", ""); if (h === "plan") h = "tareas"; return RENDER[h] ? h : isMobile() ? "hoy" : "resumen"; }
   function renderNav() {
     const v = currentView();
-    document.getElementById("nav").innerHTML = NAV.map((x) => x.sep ? `<div class="navsep">${x.sep}</div>` : `<a href="#${x.id}" class="${x.id === v ? "on" : ""}">${ICON[x.id]}<span>${x.label}</span>${x.id === "tareas" && overdueCount() ? `<i class="badge">${overdueCount()}</i>` : ""}</a>`).join("");
+    document.getElementById("nav").innerHTML = `<button type="button" class="sbar" data-action="search">${ICON.search}<span>Buscar</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl "}K</kbd></button><button type="button" class="btn signal block navlog" data-action="quick">${ICON.plus}Registrar</button>` + NAV.map((x) => x.sep ? `<div class="navsep">${x.sep}</div>` : `<a href="#${x.id}" class="${x.id === v ? "on" : ""}">${ICON[x.id]}<span>${x.label}</span>${x.id === "tareas" && overdueCount() ? `<i class="badge">${overdueCount()}</i>` : ""}</a>`).join("");
     const inMas = !TABS.some(([id]) => id === v);
-    document.getElementById("tabbar").innerHTML = TABS.map(([id, l]) => `<a href="#${id}" class="${id === v || (id === "mas" && inMas) ? "on" : ""}">${ICON[id]}<span>${l}</span></a>`).join("");
+    document.getElementById("tabbar").innerHTML = TABS.map(([id, l]) => id === "+" ? `<button type="button" class="fab" data-action="quick" aria-label="Registro rápido">${ICON.plus}</button>` : `<a href="#${id}" class="${id === v || (id === "mas" && inMas) ? "on" : ""}">${ICON[id]}<span>${l}</span></a>`).join("");
   }
   function render(keepScroll) {
     const y = window.scrollY;
@@ -688,6 +1108,8 @@
     if (keepScroll) window.scrollTo(0, y);
     updateStatus(false);
     ui.deferred = false;
+    renderSheet();
+    if (ui.scrollTo) { const sel = ui.scrollTo; ui.scrollTo = null; setTimeout(() => { const el = document.querySelector(sel); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 60); }
   }
   function renderSoon() {
     const ae = document.activeElement;
@@ -750,7 +1172,11 @@
     const b = e.target.closest("button");
     if (!b) return;
     const d = b.dataset;
-    if (d.step) { const v = Math.max(0, n(getPath(d.step)) + Number(d.delta)); setPath(d.step, v); save(d.step); render(true); return; }
+    if (d.step) {
+      const v = Math.max(0, n(getPath(d.step)) + Number(d.delta)); setPath(d.step, v); save(d.step);
+      if (d.log && Number(d.delta) > 0) { ui.bump = d.step; if (!dayRec().logged) setDay({ logged: true }); haptic(); toast(`<b>+${Number(d.delta) === 10 ? "10" : "1"}</b> ${esc(Number(d.delta) === 10 ? "llamadas" : d.log.toLowerCase())}`, "good"); }
+      render(true); return;
+    }
     if (d.copy) {
       const [arr, i] = d.copy.split(":"); const txt = S[arr][+i].copy || "";
       const ok = () => { b.classList.add("ok"); b.lastChild.textContent = "Copiado"; setTimeout(() => { b.classList.remove("ok"); b.lastChild.textContent = "Copiar"; }, 1400); };
@@ -847,6 +1273,9 @@
   });
 
   async function boot() {
+    const standalone = window.navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    if (isMobile() && standalone && (!location.hash || location.hash === "#resumen")) history.replaceState(null, "", "#hoy");
+    if (!navigator.onLine) netBanner("off");
     ensureWeeks(); cache(); render();
     const res = Sync ? await Sync.init({ onRemote, onRemoteDelete, onRefresh, onStatus: () => updateStatus(false) }) : { mode: "local" };
     if (res.mode === "login") showLogin(); else if (res.mode === "sync") await startSync();

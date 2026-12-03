@@ -48,6 +48,8 @@ const DEFAULT_DATA = {
 
   routineChecks: {},
 
+  days: {},
+
   tests: [
     { name: "Email de seguimiento tras la llamada", fase: "Tras la llamada", a: "Sin vídeo", b: "Con vídeo del caso de éxito", metric: "Demos agendadas", mes: "Mes 1", estado: "Pendiente", nA: null, okA: null, nB: null, okB: null, ganador: "", aprendizaje: "" },
     { name: "Material previo a la demo", fase: "Antes de la demo", a: "Documentación", b: "Vídeo del caso de éxito", metric: "Asistencia y paso a propuesta", mes: "Mes 2", estado: "Pendiente", nA: null, okA: null, nB: null, okB: null, ganador: "", aprendizaje: "" },
