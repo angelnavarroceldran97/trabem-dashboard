@@ -237,7 +237,7 @@
   /* ---------------- piezas de interfaz ---------------- */
   function block(key, title, meta, body, open) {
     const isOpen = key in ui.open ? ui.open[key] : !!open;
-    return `<details class="block" data-key="${key}" ${isOpen ? "open" : ""}><summary><span class="bt">${title}</span><span class="bm">${meta || ""}</span><span class="chev">${ICON.arrow}</span></summary><div class="bb">${body}</div></details>`;
+    return `<details class="fold" data-key="${key}" ${isOpen ? "open" : ""}><summary><span class="bt">${title}</span><span class="bm">${meta || ""}</span><span class="chev">${ICON.arrow}</span></summary><div class="bb">${body}</div></details>`;
   }
   function header(title, pills, action) {
     return `<header class="vh"><div><h1>${title}</h1>${pills ? `<div class="pills">${pills}</div>` : ""}</div>${action || ""}</header>`;
@@ -285,7 +285,7 @@
     const tOn = S.tests.filter((x) => x.estado === "En marcha").length, tDone = S.tests.filter((x) => x.estado === "Terminado").length;
     const now = new Date();
     const fAgg = ui.range === "mes" ? m : ui.range === "4" ? recent : agg(S.weeks);
-    return `<header class="vh hello"><div><div class="eyebrow">${DAYS[now.getDay()]}, ${now.getDate()} de ${MONTHS[now.getMonth()]}</div><h1>Hola, Ángel</h1></div>${statusDot()}</header>
+    return `<header class="vh hello"><div class="hello-who"><div class="avatar md"><img src="icons/angel.jpg" alt="Ángel"></div><div><div class="eyebrow">${DAYS[now.getDay()]}, ${now.getDate()} de ${MONTHS[now.getMonth()]}</div><h1>Hola, Ángel</h1></div></div>${statusDot()}</header>
       <div class="bento">
         <a class="tile dark span2" href="#semanal">
           <div class="eyebrow">Demos · ${MONTHS[+mk.slice(5) - 1]}</div>
@@ -705,7 +705,7 @@
   /* ---------------- login y arranque ---------------- */
   function showLogin(msg) {
     const box = document.getElementById("login"); box.hidden = false;
-    box.innerHTML = `<form class="login-card" id="login-form"><div class="avatar big">Á</div><h1>Dashboard Ángel</h1><p class="muted">Trabem Flex</p>
+    box.innerHTML = `<form class="login-card" id="login-form"><div class="avatar big"><img src="icons/angel.jpg" alt="Ángel"></div><h1>Dashboard Ángel</h1><p class="muted">Trabem Flex</p>
       <div class="field"><label for="lg-email">Email</label><input id="lg-email" type="email" autocomplete="username" required></div>
       <div class="field"><label for="lg-pass">Contraseña</label><input id="lg-pass" type="password" autocomplete="current-password" required></div>
       ${msg ? `<div class="hint warn"><b>Ups</b> ${esc(msg)}</div>` : ""}<button class="btn block" type="submit">Entrar</button></form>`;
