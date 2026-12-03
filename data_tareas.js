@@ -274,6 +274,9 @@ const TAREAS = [
 
 // Rutina que se repite cada semana (se marca por semana).
 const ROUTINE = [
+  { dia: "Diario", texto: "10 min comentando posts de growth, IA y marketing (tu marca personal)" },
+  { dia: "Martes", texto: "Publicar en tu perfil personal" },
+  { dia: "Jueves", texto: "Publicar en tu perfil personal" },
   { dia: "Lunes", texto: "Apuntar en Semana los números de la semana pasada" },
   { dia: "Lunes", texto: "Reunión de 30 min con SDR, clínico y Juan" },
   { dia: "Lunes", texto: "Publicar el post del día" },

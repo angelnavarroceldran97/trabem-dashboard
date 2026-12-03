@@ -44,6 +44,8 @@ const DEFAULT_DATA = {
 
   content: CONTENIDO.map((c) => Object.assign({ archived: false }, c)),
 
+  personal: PERSONAL.map((c) => Object.assign({ archived: false }, c)),
+
   routineChecks: {},
 
   tests: [

@@ -40,7 +40,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   let S = load();
   let ui = { range: "mes", planFilter: "Todos", month: null, openWeek: null, lastChange: null, deferred: false,
-    openTask: null, showDone: false, cFilter: "Todos", cPilar: "Todos", openContent: null, addingTask: false, addingIdea: false };
+    openTask: null, showDone: false, cScope: "empresa", cFilter: "Todos", cPilar: "Todos", openContent: null, addingTask: false, addingIdea: false };
 
   function load() {
     try {
@@ -65,7 +65,7 @@
   }
 
   /* Cada elemento de los datos se sincroniza como una fila: "weeks.3", "tasks.12", "config"... */
-  const ARRAYS = ["weeks", "objectives", "tareas", "tests", "hours", "content"];
+  const ARRAYS = ["weeks", "objectives", "tareas", "tests", "hours", "content", "personal"];
   const MAPS = ["monthlyChecks", "routineChecks"];
   function keyOf(path) {
     const s = path.split(".");
@@ -660,7 +660,7 @@
         <div class="card dark">${nextTaskCard(false)}</div>
         <div class="card"><div class="card-head"><h2>Rutina de esta semana</h2><span class="pill ${rDone === ROUTINE.length ? "p-good" : "p-teal"}">${rDone}/${ROUTINE.length}</span></div>
           <p class="small muted" style="margin-bottom:6px">Semana del ${shortDate(wk)}. Se reinicia cada lunes.</p>
-          ${ROUTINE.map((r, k) => `<label class="check routine ${rc[k] ? "done" : ""} ${r.dia === todayName() ? "is-today" : ""}"><input type="checkbox" data-routine="${wk}" data-idx="${k}" ${rc[k] ? "checked" : ""}><span class="t"><span class="rday">${r.dia.slice(0, 3)}</span>${esc(r.texto)}</span></label>`).join("")}
+          ${ROUTINE.map((r, k) => `<label class="check routine ${rc[k] ? "done" : ""} ${r.dia === todayName() || (r.dia === "Diario" && !["Sábado", "Domingo"].includes(todayName())) ? "is-today" : ""}"><input type="checkbox" data-routine="${wk}" data-idx="${k}" ${rc[k] ? "checked" : ""}><span class="t"><span class="rday">${r.dia.slice(0, 3)}</span>${esc(r.texto)}</span></label>`).join("")}
         </div>
       </div>
       ${group("Atrasadas", late, "p-bad")}
@@ -671,6 +671,7 @@
 
   /* ---------------- CONTENIDO ---------------- */
   const PILARES = { Resultados: { cls: "pil-r", target: 0.4 }, Producto: { cls: "pil-p", target: 0.25 }, Sector: { cls: "pil-s", target: 0.2 }, Personas: { cls: "pil-h", target: 0.15 } };
+  const PILARES_P = { Growth: { cls: "pil-r", target: 0.35 }, IA: { cls: "pil-p", target: 0.3 }, Marketing: { cls: "pil-s", target: 0.2 }, "Diseño": { cls: "pil-h", target: 0.15 } };
   const ESTADOS_C = ["Idea", "Borrador", "Listo", "Programado", "Publicado"];
   const PERFILES = ["Página TRABEM", "Juan", "Clínico", "Yo"];
   function estadoCPill(e) {
@@ -679,64 +680,72 @@
   }
   function weekContentList() {
     const t0 = S.weeks[currentWeekIndex()].date, t1 = addDays(t0, 7);
-    let items = S.content.map((c, i) => ({ c, i })).filter((x) => !x.c.archived && x.c.fecha && x.c.fecha >= t0 && x.c.fecha < t1);
-    if (!items.length) items = S.content.map((c, i) => ({ c, i })).filter((x) => !x.c.archived && x.c.fecha && x.c.fecha >= isoToday() && x.c.estado !== "Publicado").sort((a, b) => (a.c.fecha > b.c.fecha ? 1 : -1)).slice(0, 4);
+    const all = [];
+    ["content", "personal"].forEach((arr) => (S[arr] || []).forEach((c, i) => { if (!c.archived) all.push({ c, i, arr }); }));
+    let items = all.filter((x) => x.c.fecha && x.c.fecha >= t0 && x.c.fecha < t1);
+    if (!items.length) items = all.filter((x) => x.c.fecha && x.c.fecha >= isoToday() && x.c.estado !== "Publicado").sort((p, q) => (p.c.fecha > q.c.fecha ? 1 : -1)).slice(0, 4);
     if (!items.length) return `<div class="empty">No hay publicaciones con fecha. Ponles fecha en Contenido.</div>`;
-    return items.sort((a, b) => (a.c.fecha > b.c.fecha ? 1 : -1)).map(({ c, i }) => `<a class="mrow link" href="#contenido" data-goto-content="${i}"><span><b>${esc(c.titulo)}</b><span class="small muted">${shortDate(c.fecha)} · ${esc(c.perfil)}</span></span>${estadoCPill(c.estado)}</a>`).join("");
+    return items.sort((p, q) => (p.c.fecha > q.c.fecha ? 1 : -1)).map(({ c, i, arr }) => `<a class="mrow link" href="#contenido" data-goto-content="${arr}:${i}"><span><b>${esc(c.titulo)}</b><span class="small muted">${shortDate(c.fecha)} · ${arr === "personal" ? "Mi perfil" : esc(c.perfil)}</span></span>${estadoCPill(c.estado)}</a>`).join("");
   }
-  function contentCard(c, i) {
-    const open = ui.openContent === i;
-    const p = PILARES[c.pilar] || { cls: "" };
-    return `<div class="ccard ${open ? "open" : ""}" id="c-${i}">
+  function contentCard(c, i, arr) {
+    const key = arr + ":" + i;
+    const open = ui.openContent === key;
+    const p = PILARES[c.pilar] || PILARES_P[c.pilar] || { cls: "" };
+    return `<div class="ccard ${open ? "open" : ""}" id="c-${arr}-${i}">
       <div class="chead">
         <div class="pills"><span class="pill ${p.cls}">${esc(c.pilar)}</span><span class="pill p-mist">${esc(c.perfil)}</span><span class="pill p-line">${esc(c.formato)}</span>${estadoCPill(c.estado)}${c.fecha ? `<span class="pill p-line">📅 ${shortDate(c.fecha)}</span>` : ""}</div>
         <h3>${esc(c.titulo)}</h3>
         ${!open && c.copy ? `<p class="preview">${esc(c.copy.split("\n").filter(Boolean).slice(0, 2).join(" · "))}</p>` : ""}
       </div>
       <div class="cactions">
-        ${c.copy ? `<button class="btn" type="button" data-copy="${i}">Copiar texto</button>` : ""}
-        <button class="btn light" type="button" data-open-content="${i}">${open ? "Cerrar" : c.copy ? "Ver y editar" : "Escribir copy"}</button>
+        ${c.copy ? `<button class="btn" type="button" data-copy="${key}">Copiar texto</button>` : ""}
+        <button class="btn light" type="button" data-open-content="${key}">${open ? "Cerrar" : c.copy ? "Ver y editar" : "Escribir copy"}</button>
       </div>
       ${open ? `<div class="cbody">
         <div class="grid g3">
-          <div class="field"><label>Estado</label><select data-bind="content.${i}.estado">${ESTADOS_C.map((e) => `<option ${e === c.estado ? "selected" : ""}>${e}</option>`).join("")}</select></div>
-          <div class="field"><label>Fecha de publicación</label><input type="date" data-bind="content.${i}.fecha" value="${esc(c.fecha || "")}"></div>
-          <div class="field"><label>Perfil</label><select data-bind="content.${i}.perfil">${PERFILES.map((e) => `<option ${e === c.perfil ? "selected" : ""}>${e}</option>`).join("")}</select></div>
+          <div class="field"><label>Estado</label><select data-bind="${arr}.${i}.estado">${ESTADOS_C.map((e) => `<option ${e === c.estado ? "selected" : ""}>${e}</option>`).join("")}</select></div>
+          <div class="field"><label>Fecha de publicación</label><input type="date" data-bind="${arr}.${i}.fecha" value="${esc(c.fecha || "")}"></div>
+          <div class="field"><label>Perfil</label><select data-bind="${arr}.${i}.perfil">${PERFILES.map((e) => `<option ${e === c.perfil ? "selected" : ""}>${e}</option>`).join("")}</select></div>
         </div>
-        <div class="field mt"><label>Texto (copy)</label><textarea class="copybox" rows="14" data-bind="content.${i}.copy" placeholder="Escribe aquí el texto de la publicación">${esc(c.copy || "")}</textarea></div>
+        <div class="field mt"><label>Texto (copy)</label><textarea class="copybox" rows="14" data-bind="${arr}.${i}.copy" placeholder="Escribe aquí el texto de la publicación">${esc(c.copy || "")}</textarea></div>
         ${c.visual ? `<p class="why"><b>Imagen / vídeo:</b> ${esc(c.visual)}</p>` : ""}
         ${c.notas ? `<div class="notice mt">⚠️ ${esc(c.notas)}</div>` : ""}
-        <div class="pills mt"><button class="btn light" type="button" data-archive="${i}">Archivar</button></div>
+        <div class="pills mt"><button class="btn light" type="button" data-archive="${key}">Archivar</button></div>
       </div>` : ""}
     </div>`;
   }
   function vContenido() {
-    const live = S.content.map((c, i) => ({ c, i })).filter((x) => !x.c.archived);
+    const scope = ui.cScope, arr = scope === "personal" ? "personal" : "content";
+    const PIL = scope === "personal" ? PILARES_P : PILARES;
+    const live = (S[arr] || []).map((c, i) => ({ c, i })).filter((x) => !x.c.archived);
     const mk = monthKey(isoToday());
     const thisMonth = live.filter((x) => x.c.fecha && monthKey(x.c.fecha) === mk);
     const tot = thisMonth.length;
-    const f = ui.cFilter, pf = ui.cPilar;
+    const f = ui.cFilter, pf = PIL[ui.cPilar] ? ui.cPilar : "Todos";
     const list = live.filter((x) => (f === "Todos" || x.c.estado === f) && (pf === "Todos" || x.c.pilar === pf))
-      .sort((a, b) => ((a.c.fecha || "9999") > (b.c.fecha || "9999") ? 1 : -1));
+      .sort((p, q) => ((p.c.fecha || "9999") > (q.c.fecha || "9999") ? 1 : -1));
     const counts = {}; ESTADOS_C.forEach((e) => (counts[e] = live.filter((x) => x.c.estado === e).length));
-    return head("Contenido para LinkedIn", "Ideas y textos listos para publicar. Cambia lo que va entre [corchetes], pulsa «Copiar texto» y pégalo en LinkedIn.",
-      `<button class="btn" type="button" data-action="add-idea">+ Nueva idea</button>`) +
-      (ui.addingIdea ? `<div class="card mt-b"><h2>Nueva idea</h2><div class="grid g3"><div class="field"><label>Idea</label><input type="text" id="ni-title" placeholder="Ej.: Vídeo del equipo de recepción"></div>
-        <div class="field"><label>Pilar</label><select id="ni-pilar">${Object.keys(PILARES).map((p) => `<option>${p}</option>`).join("")}</select></div>
-        <div class="field"><label>Perfil</label><select id="ni-perfil">${PERFILES.map((p) => `<option>${p}</option>`).join("")}</select></div></div>
+    const sub = scope === "personal"
+      ? "Tu perfil personal: growth, IA, marketing y diseño. 2 posts a la semana (martes y jueves) + 10 minutos al día comentando a otros."
+      : "Página de TRABEM, Juan y el clínico. Cambia lo que va entre [corchetes], pulsa «Copiar texto» y pégalo en LinkedIn.";
+    return head("Contenido para LinkedIn", sub, `<button class="btn" type="button" data-action="add-idea">+ Nueva idea</button>`) +
+      `<div class="seg scope">${[["empresa", "TRABEM"], ["personal", "Mi marca personal"]].map(([k, l]) => `<button type="button" data-cscope="${k}" class="${scope === k ? "on" : ""}">${l}</button>`).join("")}</div>` +
+      (ui.addingIdea ? `<div class="card mt mt-b"><h2>Nueva idea${scope === "personal" ? " para tu perfil" : ""}</h2><div class="grid g3"><div class="field"><label>Idea</label><input type="text" id="ni-title" placeholder="Ej.: Lo que aprendí en mi primera demo"></div>
+        <div class="field"><label>Pilar</label><select id="ni-pilar">${Object.keys(PIL).map((p) => `<option>${p}</option>`).join("")}</select></div>
+        <div class="field"><label>Perfil</label><select id="ni-perfil">${(scope === "personal" ? ["Yo"] : PERFILES).map((p) => `<option>${p}</option>`).join("")}</select></div></div>
         <div class="pills mt"><button class="btn" type="button" data-action="save-idea">Guardar</button><button class="btn light" type="button" data-action="cancel-idea">Cancelar</button></div></div>` : "") +
-      `<div class="grid g2">
-        <div class="card"><div class="card-head"><h2>Reparto de ${MONTHS[+mk.slice(5) - 1]}</h2><span class="pill p-line">${tot} con fecha · objetivo ≈ 20</span></div>
-          ${Object.entries(PILARES).map(([k, v]) => { const n_ = thisMonth.filter((x) => x.c.pilar === k).length; const pc = tot ? n_ / tot : 0; return `<div class="mixrow"><span class="pill ${v.cls}">${k}</span><div class="bar"><i class="${v.cls}" style="width:${pc * 100}%"></i></div><span class="small"><b>${n_}</b> · ${Math.round(pc * 100)} % <span class="muted">(obj. ${v.target * 100} %)</span></span></div>`; }).join("")}
+      `<div class="grid g2 mt">
+        <div class="card"><div class="card-head"><h2>Reparto de ${MONTHS[+mk.slice(5) - 1]}</h2><span class="pill p-line">${tot} con fecha · objetivo ≈ ${scope === "personal" ? 8 : 20}</span></div>
+          ${Object.entries(PIL).map(([k, v]) => { const n_ = thisMonth.filter((x) => x.c.pilar === k).length; const pc = tot ? n_ / tot : 0; return `<div class="mixrow"><span class="pill ${v.cls}">${k}</span><div class="bar"><i class="${v.cls}" style="width:${pc * 100}%"></i></div><span class="small"><b>${n_}</b> · ${Math.round(pc * 100)} % <span class="muted">(obj. ${Math.round(v.target * 100)} %)</span></span></div>`; }).join("")}
         </div>
-        <div class="card"><div class="card-head"><h2>Esta semana</h2></div>${weekContentList()}</div>
+        <div class="card"><div class="card-head"><h2>Esta semana</h2><span class="pill p-line">TRABEM + personal</span></div>${weekContentList()}</div>
       </div>
       <div class="filters mt2">
         <div class="seg">${["Todos", ...ESTADOS_C].map((e) => `<button type="button" data-cfilter="${e}" class="${f === e ? "on" : ""}">${e}${e !== "Todos" ? ` · ${counts[e]}` : ""}</button>`).join("")}</div>
-        <div class="seg">${["Todos", ...Object.keys(PILARES)].map((e) => `<button type="button" data-cpilar="${e}" class="${pf === e ? "on" : ""}">${e === "Todos" ? "Todos los pilares" : e}</button>`).join("")}</div>
+        <div class="seg">${["Todos", ...Object.keys(PIL)].map((e) => `<button type="button" data-cpilar="${e}" class="${pf === e ? "on" : ""}">${e === "Todos" ? "Todos los pilares" : e}</button>`).join("")}</div>
       </div>
-      <div class="clist mt">${list.map(({ c, i }) => contentCard(c, i)).join("") || `<div class="empty">No hay contenido con estos filtros.</div>`}</div>
-      <p class="small muted mt2">Los textos siguen la línea de lo que publica Juan: IA que no solo conversa, sino que resuelve y deja registrada cada gestión. Revisa siempre las cifras marcadas antes de publicar.</p>`;
+      <div class="clist mt">${list.map(({ c, i }) => contentCard(c, i, arr)).join("") || `<div class="empty">No hay contenido con estos filtros.</div>`}</div>
+      <p class="small muted mt2">${scope === "personal" ? "Lo que va entre [corchetes] es tuyo: una anécdota o un dato real. Es lo que hace que un post personal funcione." : "Los textos siguen la línea de lo que publica Juan: IA que no solo conversa, sino que resuelve y deja registrada cada gestión. Revisa siempre las cifras marcadas antes de publicar."}</p>`;
   }
 
   function vMas() {
@@ -838,12 +847,13 @@
       save("tareas." + i); ui.openTask = null; render(true); return;
     }
     if (b.dataset.openTask) { const i = +b.dataset.openTask; ui.openTask = ui.openTask === i ? null : i; render(true); return; }
-    if (b.dataset.openContent) { const i = +b.dataset.openContent; ui.openContent = ui.openContent === i ? null : i; render(true); return; }
+    if (b.dataset.openContent) { const k = b.dataset.openContent; ui.openContent = ui.openContent === k ? null : k; render(true); return; }
+    if (b.dataset.cscope) { ui.cScope = b.dataset.cscope; ui.cPilar = "Todos"; ui.openContent = null; render(true); return; }
     if (b.dataset.cfilter) { ui.cFilter = b.dataset.cfilter; render(true); return; }
     if (b.dataset.cpilar) { ui.cPilar = b.dataset.cpilar; render(true); return; }
-    if (b.dataset.archive) { const i = +b.dataset.archive; S.content[i].archived = true; save("content." + i); ui.openContent = null; render(true); return; }
+    if (b.dataset.archive) { const [arr, i] = b.dataset.archive.split(":"); S[arr][+i].archived = true; save(arr + "." + i); ui.openContent = null; render(true); return; }
     if (b.dataset.copy) {
-      const txt = S.content[+b.dataset.copy].copy || "";
+      const [carr, ci] = b.dataset.copy.split(":"); const txt = S[carr][+ci].copy || "";
       const ok = () => { b.textContent = "✓ Copiado"; setTimeout(() => (b.textContent = "Copiar texto"), 1500); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => fallbackCopy(txt, ok)); else fallbackCopy(txt, ok);
       return;
@@ -860,8 +870,9 @@
     if (b.dataset.action === "cancel-idea") { ui.addingIdea = false; render(true); return; }
     if (b.dataset.action === "save-idea") {
       const tt = (document.getElementById("ni-title").value || "").trim(); if (!tt) return;
-      S.content.push({ titulo: tt, pilar: document.getElementById("ni-pilar").value, perfil: document.getElementById("ni-perfil").value, formato: "Texto", estado: "Idea", fecha: "", visual: "", notas: "", copy: "", archived: false });
-      ui.addingIdea = false; ui.cFilter = "Todos"; save("content." + (S.content.length - 1)); render(true); return;
+      const arr = ui.cScope === "personal" ? "personal" : "content";
+      S[arr].push({ titulo: tt, pilar: document.getElementById("ni-pilar").value, perfil: document.getElementById("ni-perfil").value, formato: "Texto", estado: "Idea", fecha: "", visual: "", notas: "", copy: "", archived: false });
+      ui.addingIdea = false; ui.cFilter = "Todos"; save(arr + "." + (S[arr].length - 1)); render(true); return;
     }
     if (b.dataset.openWeek) { const i = +b.dataset.openWeek; ui.openWeek = ui.openWeek === i ? null : i; render(true); return; }
     if (b.dataset.action === "signout") { Sync.signOut().then(() => location.reload()); return; }
@@ -897,7 +908,7 @@
   }
   document.addEventListener("click", (e) => {
     const a_ = e.target.closest("[data-goto-content]");
-    if (a_) { ui.openContent = +a_.dataset.gotoContent; ui.cFilter = "Todos"; ui.cPilar = "Todos"; }
+    if (a_) { const k = a_.dataset.gotoContent; ui.openContent = k; ui.cScope = k.startsWith("personal") ? "personal" : "empresa"; ui.cFilter = "Todos"; ui.cPilar = "Todos"; }
   }, true);
 
   /* diálogos propios (sin alert/confirm del navegador) */
