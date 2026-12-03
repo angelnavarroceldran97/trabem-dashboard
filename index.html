@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Trabem · Marketing para 7 demos al mes</title>
+  <meta name="description" content="Dashboard interno de marketing de Trabem Flex">
+  <meta name="robots" content="noindex, nofollow">
+
+  <!-- App en pantalla de inicio (iPhone y Android) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#F5F7F9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Trabem">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <div class="brand"><i></i><div><b>Trabem Health</b><span>Marketing · 7 demos/mes</span></div></div>
+      <nav id="nav"></nav>
+      <div class="side-foot">
+        <div class="status-line" data-status data-state="local"><i></i><span>Guardado en este dispositivo</span></div>
+        <div class="data-actions">
+          <button class="btn ghost" id="btn-export" type="button">Exportar datos</button>
+          <label class="btn ghost" for="file-import">Importar datos</label>
+          <input type="file" id="file-import" accept="application/json" hidden>
+          <button class="btn ghost danger" id="btn-reset" type="button">Restablecer</button>
+        </div>
+      </div>
+    </aside>
+    <main class="main" id="main" tabindex="-1"></main>
+  </div>
+  <nav class="tabbar" id="tabbar" aria-label="Secciones"></nav>
+  <div class="login" id="login" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="data.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
