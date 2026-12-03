@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Trabem · Marketing para 7 demos al mes</title>
-  <meta name="description" content="Dashboard interno de marketing de Trabem Flex">
+  <title>Dashboard Ángel · Trabem Flex</title>
+  <meta name="description" content="Dashboard personal de marketing · Trabem Flex">
   <meta name="robots" content="noindex, nofollow">
 
   <!-- App en pantalla de inicio (iPhone y Android) -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#F5F7F9">
+  <meta name="theme-color" content="#F3F5F8">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Trabem">
+  <meta name="apple-mobile-web-app-title" content="Ángel · Flex">
   <meta name="format-detection" content="telephone=no">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -26,16 +26,18 @@
 <body>
   <div class="app">
     <aside class="side">
-      <div class="brand"><i></i><div><b>Trabem Health</b><span>Marketing · 7 demos/mes</span></div></div>
+      <div class="brand"><div class="avatar">Á</div><div><b>Dashboard Ángel</b><span>Trabem Flex</span></div></div>
       <nav id="nav"></nav>
       <div class="side-foot">
-        <div class="status-line" data-status data-state="local"><i></i><span>Guardado en este dispositivo</span></div>
-        <div class="data-actions">
-          <button class="btn ghost" id="btn-export" type="button">Exportar datos</button>
-          <label class="btn ghost" for="file-import">Importar datos</label>
-          <input type="file" id="file-import" accept="application/json" hidden>
-          <button class="btn ghost danger" id="btn-reset" type="button">Restablecer</button>
-        </div>
+        <span class="status" data-status data-state="local"><i></i><span>En este dispositivo</span></span>
+        <details><summary>Datos ▾</summary>
+          <div class="data-actions">
+            <button class="btn ghost sm" id="btn-export" type="button">Exportar</button>
+            <label class="btn ghost sm" for="file-import">Importar</label>
+            <input type="file" id="file-import" accept="application/json" hidden>
+            <button class="btn ghost sm" id="btn-reset" type="button">Restablecer</button>
+          </div>
+        </details>
       </div>
     </aside>
     <main class="main" id="main" tabindex="-1"></main>

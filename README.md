@@ -1,6 +1,6 @@
-# Trabem · Dashboard de marketing (7 demos al mes)
+# Dashboard Ángel · Trabem Flex
 
-Dashboard del plan de marketing de Trabem Flex, pensado para el iPhone (y el ordenador):
+Dashboard personal de marketing de Ángel para Trabem Flex. Diseño limpio por bloques: lo esencial a la vista y el detalle se despliega al tocar. Pensado para el iPhone (y el ordenador):
 
 - **En tiempo real**: lo que apunta una persona aparece al momento en los demás dispositivos (con Supabase).
 - **App en la pantalla de inicio** del iPhone: se abre a pantalla completa, con barra de pestañas abajo y sin conexión.
@@ -36,7 +36,7 @@ Sin este paso el dashboard funciona igual, pero cada dispositivo guarda sus prop
 1. Crea una cuenta y un proyecto en [supabase.com](https://supabase.com) (región Europa).
 2. En **SQL Editor**, pega y ejecuta el contenido de `supabase/schema.sql`. Crea la tabla, la protege para que solo el equipo con sesión pueda leer y escribir, y activa el tiempo real.
 3. En **Authentication → Sign In / Providers**, desactiva *Allow new users to sign up* (así nadie de fuera puede registrarse).
-4. En **Authentication → Users → Add user**, crea un usuario con email y contraseña para cada persona del equipo (marca *Auto Confirm User*).
+4. En **Authentication → Users → Add user**, crea **solo tu usuario** con email y contraseña (marca *Auto Confirm User*). Es un dashboard personal: nadie más tiene acceso.
 5. En **Project Settings → API** copia la *Project URL* y la clave *anon* / *publishable* y pégalas en `config.js`:
 
 ```js
@@ -48,7 +48,7 @@ window.TRABEM_CONFIG = window.TRABEM_CONFIG || {
 
 La clave *anon* puede estar en el código: es pública por diseño. Lo que protege los datos es el login y las políticas de `schema.sql`.
 
-La primera persona que inicie sesión sube los datos que tenga en su navegador; a partir de ahí todos ven lo mismo. En *Más → Sincronización* se ve el estado: **En directo**, **Conectando…** o **Sin conexión** (los cambios se envían solos al volver la conexión).
+Al iniciar sesión por primera vez se suben los datos que tengas en ese navegador; a partir de ahí ves lo mismo en el iPhone y en el ordenador. En *Más → Sincronización* se ve el estado: **En directo**, **Conectando…** o **Sin conexión** (los cambios se envían solos al volver la conexión).
 
 ## 2. Subirlo a GitHub
 
