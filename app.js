@@ -13,22 +13,25 @@
 
   const VIEWS = [
     { id: "resumen", label: "Resumen" },
+    { id: "tareas", label: "Tareas" },
+    { id: "contenido", label: "Contenido" },
     { id: "semanal", label: "Registro semanal" },
-    { id: "objetivos", label: "Objetivos" },
-    { id: "plan", label: "Plan 90 días" },
     { id: "tests", label: "Tests A/B" },
+    { id: "objetivos", label: "Objetivos" },
     { id: "dedicacion", label: "Dedicación" },
     { id: "equipo", label: "Equipo y rutinas" },
     { id: "estrategia", label: "Estrategia" },
     { id: "mas", label: "Más", hidden: true },
   ];
-  const TABS = [
+  const TABS_ORDER = ["resumen", "tareas", "semanal", "contenido", "mas"];
+  const TABS_RAW = [
     { id: "resumen", label: "Resumen", icon: '<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 4v4h6V4z"/>' },
     { id: "semanal", label: "Semana", icon: '<path d="M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M9 14l2 2 4-4"/>' },
-    { id: "plan", label: "Plan", icon: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>' },
-    { id: "tests", label: "Tests", icon: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 14h9"/>' },
+    { id: "tareas", label: "Tareas", icon: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>' },
+    { id: "contenido", label: "Contenido", icon: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>' },
     { id: "mas", label: "Más", icon: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>' },
   ];
+  const TABS = TABS_ORDER.map((id) => TABS_RAW.find((t) => t.id === id));
   const Sync = window.TrabemSync;
   const mq = window.matchMedia("(max-width: 820px)");
   const isMobile = () => mq.matches;
@@ -36,12 +39,17 @@
   /* ---------------- estado ---------------- */
   const clone = (o) => JSON.parse(JSON.stringify(o));
   let S = load();
-  let ui = { range: "mes", planFilter: "Todos", month: null, openWeek: null, lastChange: null, deferred: false };
+  let ui = { range: "mes", planFilter: "Todos", month: null, openWeek: null, lastChange: null, deferred: false,
+    openTask: null, showDone: false, cFilter: "Todos", cPilar: "Todos", openContent: null, addingTask: false, addingIdea: false };
 
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) return Object.assign(clone(DEFAULT_DATA), JSON.parse(raw));
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved.version !== DEFAULT_DATA.version) { delete saved.tasks; delete saved.tareas; delete saved.content; saved.version = DEFAULT_DATA.version; }
+        return Object.assign(clone(DEFAULT_DATA), saved);
+      }
     } catch (e) { /* almacenamiento no disponible */ }
     return clone(DEFAULT_DATA);
   }
@@ -57,29 +65,30 @@
   }
 
   /* Cada elemento de los datos se sincroniza como una fila: "weeks.3", "tasks.12", "config"... */
-  const ARRAYS = ["weeks", "objectives", "tasks", "tests", "hours"];
+  const ARRAYS = ["weeks", "objectives", "tareas", "tests", "hours", "content"];
+  const MAPS = ["monthlyChecks", "routineChecks"];
   function keyOf(path) {
     const s = path.split(".");
     if (ARRAYS.includes(s[0])) return s[0] + "." + s[1];
-    if (s[0] === "monthlyChecks") return "monthlyChecks." + s[1];
+    if (MAPS.includes(s[0])) return s[0] + "." + s[1];
     return "config";
   }
   function stateToMap(st) {
     const m = { config: st.config };
     ARRAYS.forEach((arr) => st[arr].forEach((v, i) => (m[arr + "." + i] = v)));
-    Object.keys(st.monthlyChecks || {}).forEach((k) => (m["monthlyChecks." + k] = st.monthlyChecks[k]));
+    MAPS.forEach((mp) => Object.keys(st[mp] || {}).forEach((k) => (m[mp + "." + k] = st[mp][k])));
     return m;
   }
   function applyRow(target, key, value) {
     const s = key.split(".");
     if (key === "config") target.config = Object.assign({}, target.config, value);
     else if (ARRAYS.includes(s[0])) target[s[0]][+s[1]] = value;
-    else if (s[0] === "monthlyChecks") target.monthlyChecks[s[1]] = value;
+    else if (MAPS.includes(s[0])) { target[s[0]] = target[s[0]] || {}; target[s[0]][s[1]] = value; }
   }
   function removeRow(target, key) {
     const s = key.split(".");
     if (ARRAYS.includes(s[0]) && s[0] === "weeks" && +s[1] === target.weeks.length - 1) target.weeks.pop();
-    else if (s[0] === "monthlyChecks") delete target.monthlyChecks[s[1]];
+    else if (MAPS.includes(s[0]) && target[s[0]]) delete target[s[0]][s[1]];
   }
   function stateFromRows(rows) {
     const st = clone(DEFAULT_DATA);
@@ -275,7 +284,7 @@
     const oc = n(S.config.objClinicas), oh = n(S.config.objHospitales);
     const base = baseline();
     const recent = agg(lastWeeks(4));
-    const doneTasks = S.tasks.filter((t) => t.done).length;
+    const doneTasks = S.tareas.filter((t) => t.done).length;
     const testsOn = S.tests.filter((t) => t.estado === "En marcha").length;
     const testsDone = S.tests.filter((t) => t.estado === "Terminado").length;
     const range = ui.range;
@@ -284,11 +293,11 @@
 
     return head("Marketing para 7 demos al mes", `El SDR consigue las demos llamando a la lista ICP1. Marketing hace que cada llamada cueste menos y que cada demo salga mejor. Mes en curso: <b>${monthLabel(mk)}</b>.`,
       `<div class="pills">${ui.lastChange ? `<span class="pill p-line">Último cambio ${timeAgo(ui.lastChange.at)}${ui.lastChange.by ? " · " + esc(ui.lastChange.by.split("@")[0]) : ""}</span>` : ""}<span class="pill p-teal">Primeros 90 días · 7 dic – 5 mar</span></div>`) +
-      (isMobile() ? quickWeek() : "") +
+      (isMobile() ? `<div class="card dark now-mini">${nextTaskCard(true, true)}</div>` + quickWeek() : "") +
       `<div class="grid g4">
         <div class="card dark kpi"><div class="label">Demos con clínicas · ${MON_SHORT[+mk.slice(5) - 1]}</div><div class="value">${m.reC} <small>/ ${oc}</small></div><div class="bar"><i style="width:${Math.min((m.reC / (oc || 1)) * 100, 100)}%"></i></div><div class="sub">Agendadas: ${m.agC}</div></div>
         <div class="card dark kpi"><div class="label">Demos con hospitales · ${MON_SHORT[+mk.slice(5) - 1]}</div><div class="value">${m.reH} <small>/ ${oh}</small></div><div class="bar"><i style="width:${Math.min((m.reH / (oh || 1)) * 100, 100)}%"></i></div><div class="sub">Agendadas: ${m.agH}</div></div>
-        <div class="card kpi"><div class="label">Plan 90 días</div><div class="value">${doneTasks} <small>/ ${S.tasks.length} tareas</small></div><div class="bar"><i style="width:${(doneTasks / S.tasks.length) * 100}%;background:var(--ink)"></i></div><div class="sub">${S.tasks.length - doneTasks} pendientes</div></div>
+        <div class="card kpi"><div class="label">Tareas</div><div class="value">${doneTasks} <small>/ ${S.tareas.length}</small></div><div class="bar"><i style="width:${(doneTasks / (S.tareas.length || 1)) * 100}%;background:var(--ink)"></i></div><div class="sub">${overdueCount() ? `<b style="color:var(--bad)">${overdueCount()} atrasadas</b>` : "Ninguna atrasada"}</div></div>
         <div class="card kpi"><div class="label">Tests A/B</div><div class="value">${testsOn} <small>en marcha</small></div><div class="sub">${testsDone} terminados · ${S.tests.length - testsOn - testsDone} pendientes</div></div>
       </div>
 
@@ -309,10 +318,12 @@
       </div>
 
       <div class="grid g2 mt2">
+        <div class="card"><div class="card-head"><h2>Contenido de esta semana</h2><a class="pill p-teal" href="#contenido">Ver todo</a></div>${weekContentList()}</div>
+      </div>
+      <div class="grid g2 mt2">
         <div class="card"><div class="card-head"><h2>Próximos objetivos</h2><a class="pill p-teal" href="#objetivos">Ver todos</a></div>
           ${pendingObjs.length ? `<table class="static"><tbody>${pendingObjs.map((o) => `<tr><td>${esc(o.text)}</td><td class="num"><span class="pill p-line">${esc(niceDate(o.fecha))}</span></td><td class="num">${estadoPill(o.estado)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">Todos los objetivos están hechos.</div>`}</div>
-        <div class="card"><div class="card-head"><h2>Siguientes tareas</h2><a class="pill p-teal" href="#plan">Plan 90 días</a></div>
-          ${S.tasks.map((t, i) => ({ t, i })).filter((x) => !x.t.done).slice(0, 5).map(({ t, i }) => checkRow(`tasks.${i}.done`, t.done, t.text, `<span class="pill p-mist">${esc(t.quien)}</span>`)).join("") || `<div class="empty">No quedan tareas pendientes.</div>`}</div>
+        <div class="card">${nextTaskCard(true)}</div></div>
       </div>`;
   }
 
@@ -568,9 +579,169 @@
       </div>`;
   }
 
+
+  /* ---------------- TAREAS ---------------- */
+  const today = () => isoToday();
+  function todayName() { return ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][new Date().getDay()]; }
+  function overdueCount() { return S.tareas.filter((t) => !t.done && t.fecha && t.fecha < today()).length; }
+  function nextTaskIndex() {
+    let best = -1;
+    S.tareas.forEach((t, i) => { if (t.done) return; if (best < 0 || (t.fecha || "9999") < (S.tareas[best].fecha || "9999")) best = i; });
+    return best;
+  }
+  function whenPill(f) {
+    if (!f) return `<span class="pill p-line">Sin fecha</span>`;
+    const t = today();
+    if (f < t) return `<span class="pill p-bad">Atrasada · ${shortDate(f)}</span>`;
+    if (f === t) return `<span class="pill p-warn">Hoy</span>`;
+    if (f === addDays(t, 1)) return `<span class="pill p-warn">Mañana</span>`;
+    return `<span class="pill p-line">${shortDate(f)}</span>`;
+  }
+  function stepsHtml(i, t) {
+    const done = t.pasosDone || [];
+    return `<ol class="steps">${(t.pasos || []).map((p, j) => `<li><label class="check ${done[j] ? "done" : ""}"><input type="checkbox" data-bind="tareas.${i}.pasosDone.${j}" data-type="bool" ${done[j] ? "checked" : ""}><span class="t"><span class="stepn">${j + 1}</span>${esc(p)}</span></label></li>`).join("")}</ol>`;
+  }
+  function nextTaskCard(compact, onDark) {
+    const i = nextTaskIndex();
+    if (i < 0) return `<div class="card-head"><h2>Ahora toca</h2></div><div class="empty">¡No te queda ninguna tarea! Añade la siguiente en Tareas.</div>`;
+    const t = S.tareas[i];
+    const nSteps = (t.pasos || []).length, nDone = (t.pasosDone || []).filter(Boolean).length;
+    if (compact) {
+      return `<div class="card-head"><h2>Ahora toca</h2><a class="pill ${onDark ? "p-signal" : "p-teal"}" href="#tareas">Ver cómo</a></div>
+        <h3 style="font-size:17px">${esc(t.titulo)}</h3>
+        <div class="pills mt">${whenPill(t.fecha)}<span class="pill p-mist">⏱ ${esc(t.dur || "")}</span>${nSteps ? `<span class="pill p-mist">${nDone}/${nSteps} pasos</span>` : ""}</div>`;
+    }
+    return `<div class="now">
+      <div class="pills"><span class="pill p-signal">Ahora toca</span>${whenPill(t.fecha)}<span class="pill" style="background:rgba(255,255,255,.12);color:#fff">⏱ ${esc(t.dur || "")}</span><span class="pill" style="background:rgba(255,255,255,.12);color:#fff">${esc(t.quien || "")}</span></div>
+      <h2 class="now-title">${esc(t.titulo)}</h2>
+      ${t.porque ? `<p class="why"><b>Por qué:</b> ${esc(t.porque)}</p>` : ""}
+      ${nSteps ? `<div class="now-steps"><div class="cap">Cómo hacerlo · ${nDone}/${nSteps}</div>${stepsHtml(i, t)}</div>` : ""}
+      ${t.listo ? `<p class="why"><b>Está hecha cuando:</b> ${esc(t.listo)}</p>` : ""}
+      <button class="btn signal block mt" type="button" data-done-task="${i}">✓ Marcar como hecha</button>
+    </div>`;
+  }
+  function taskRow(i) {
+    const t = S.tareas[i], open = ui.openTask === i;
+    const nSteps = (t.pasos || []).length, nDone = (t.pasosDone || []).filter(Boolean).length;
+    return `<div class="trow ${t.done ? "is-done" : ""} ${open ? "open" : ""}">
+      <div class="thead">
+        <input type="checkbox" class="tcheck" data-bind="tareas.${i}.done" data-type="bool" ${t.done ? "checked" : ""} aria-label="Hecha">
+        <button type="button" class="tbtn" data-open-task="${i}"><span class="tt">${esc(t.titulo)}</span>
+          <span class="pills">${t.done ? `<span class="pill p-good">Hecha</span>` : whenPill(t.fecha)}${t.bloque ? `<span class="pill p-mist">${esc(t.bloque)}</span>` : ""}${nSteps ? `<span class="pill p-line">${nDone}/${nSteps}</span>` : ""}</span></button>
+        <span class="chev">${open ? "−" : "+"}</span>
+      </div>
+      ${open ? `<div class="tbody">
+        ${t.porque ? `<p class="why"><b>Por qué:</b> ${esc(t.porque)}</p>` : ""}
+        ${nSteps ? stepsHtml(i, t) : ""}
+        ${t.listo ? `<p class="why"><b>Está hecha cuando:</b> ${esc(t.listo)}</p>` : ""}
+        <div class="grid g2 mt"><div class="field"><label>Fecha límite</label><input type="date" data-bind="tareas.${i}.fecha" value="${esc(t.fecha || "")}"></div>
+        <div class="field"><label>Notas</label><input type="text" data-bind="tareas.${i}.notas" value="${esc(t.notas || "")}" placeholder="Qué ha pasado, qué falta…"></div></div>
+      </div>` : ""}
+    </div>`;
+  }
+  function vTareas() {
+    const t0 = today(), wEnd = addDays(t0, 7);
+    const idx = S.tareas.map((t, i) => i);
+    const late = idx.filter((i) => !S.tareas[i].done && S.tareas[i].fecha && S.tareas[i].fecha < t0);
+    const week = idx.filter((i) => !S.tareas[i].done && S.tareas[i].fecha >= t0 && S.tareas[i].fecha < wEnd);
+    const later = idx.filter((i) => !S.tareas[i].done && (!S.tareas[i].fecha || S.tareas[i].fecha >= wEnd));
+    const done = idx.filter((i) => S.tareas[i].done);
+    const byDate = (x, y) => (S.tareas[x].fecha || "9999") > (S.tareas[y].fecha || "9999") ? 1 : -1;
+    [late, week, later].forEach((l) => l.sort(byDate));
+    const ni = nextTaskIndex();
+    const group = (title, list, cls) => list.length ? `<div class="group-title"><span>${title}</span><span class="pill ${cls}">${list.length}</span></div><div class="card list">${list.filter((i) => i !== ni || ui.openTask === i).map(taskRow).join("") || `<div class="empty">La primera está arriba, en «Ahora toca».</div>`}</div>` : "";
+    const wk = S.weeks[currentWeekIndex()].date;
+    const rc = (S.routineChecks || {})[wk] || [];
+    const rDone = ROUTINE.filter((_, k) => rc[k]).length;
+    return head("Tareas", "Te digo qué toca, por qué y cómo hacerlo paso a paso. Marca cada paso según avanzas.",
+      `<button class="btn" type="button" data-action="add-task">+ Nueva tarea</button>`) +
+      (ui.addingTask ? `<div class="card mt-b"><h2>Nueva tarea</h2><div class="grid g2"><div class="field"><label>Qué hay que hacer</label><input type="text" id="nt-title" placeholder="Ej.: Llamar a la agencia de vídeo"></div><div class="field"><label>Fecha límite</label><input type="date" id="nt-date" value="${t0}"></div></div><div class="pills mt"><button class="btn" type="button" data-action="save-task">Guardar</button><button class="btn light" type="button" data-action="cancel-task">Cancelar</button></div></div>` : "") +
+      `<div class="grid g2-wide">
+        <div class="card dark">${nextTaskCard(false)}</div>
+        <div class="card"><div class="card-head"><h2>Rutina de esta semana</h2><span class="pill ${rDone === ROUTINE.length ? "p-good" : "p-teal"}">${rDone}/${ROUTINE.length}</span></div>
+          <p class="small muted" style="margin-bottom:6px">Semana del ${shortDate(wk)}. Se reinicia cada lunes.</p>
+          ${ROUTINE.map((r, k) => `<label class="check routine ${rc[k] ? "done" : ""} ${r.dia === todayName() ? "is-today" : ""}"><input type="checkbox" data-routine="${wk}" data-idx="${k}" ${rc[k] ? "checked" : ""}><span class="t"><span class="rday">${r.dia.slice(0, 3)}</span>${esc(r.texto)}</span></label>`).join("")}
+        </div>
+      </div>
+      ${group("Atrasadas", late, "p-bad")}
+      ${group("Próximos 7 días", week, "p-warn")}
+      ${group("Más adelante", later, "p-line")}
+      ${done.length ? `<div class="group-title"><span>Hechas</span><button class="pill p-good" type="button" data-action="toggle-done">${done.length} · ${ui.showDone ? "ocultar" : "ver"}</button></div>${ui.showDone ? `<div class="card list">${done.map(taskRow).join("")}</div>` : ""}` : ""}`;
+  }
+
+  /* ---------------- CONTENIDO ---------------- */
+  const PILARES = { Resultados: { cls: "pil-r", target: 0.4 }, Producto: { cls: "pil-p", target: 0.25 }, Sector: { cls: "pil-s", target: 0.2 }, Personas: { cls: "pil-h", target: 0.15 } };
+  const ESTADOS_C = ["Idea", "Borrador", "Listo", "Programado", "Publicado"];
+  const PERFILES = ["Página TRABEM", "Juan", "Clínico", "Yo"];
+  function estadoCPill(e) {
+    const cls = e === "Publicado" ? "p-good" : e === "Programado" ? "p-n" : e === "Listo" ? "p-teal" : e === "Borrador" ? "p-warn" : "p-line";
+    return `<span class="pill ${cls}">${esc(e)}</span>`;
+  }
+  function weekContentList() {
+    const t0 = S.weeks[currentWeekIndex()].date, t1 = addDays(t0, 7);
+    let items = S.content.map((c, i) => ({ c, i })).filter((x) => !x.c.archived && x.c.fecha && x.c.fecha >= t0 && x.c.fecha < t1);
+    if (!items.length) items = S.content.map((c, i) => ({ c, i })).filter((x) => !x.c.archived && x.c.fecha && x.c.fecha >= isoToday() && x.c.estado !== "Publicado").sort((a, b) => (a.c.fecha > b.c.fecha ? 1 : -1)).slice(0, 4);
+    if (!items.length) return `<div class="empty">No hay publicaciones con fecha. Ponles fecha en Contenido.</div>`;
+    return items.sort((a, b) => (a.c.fecha > b.c.fecha ? 1 : -1)).map(({ c, i }) => `<a class="mrow link" href="#contenido" data-goto-content="${i}"><span><b>${esc(c.titulo)}</b><span class="small muted">${shortDate(c.fecha)} · ${esc(c.perfil)}</span></span>${estadoCPill(c.estado)}</a>`).join("");
+  }
+  function contentCard(c, i) {
+    const open = ui.openContent === i;
+    const p = PILARES[c.pilar] || { cls: "" };
+    return `<div class="ccard ${open ? "open" : ""}" id="c-${i}">
+      <div class="chead">
+        <div class="pills"><span class="pill ${p.cls}">${esc(c.pilar)}</span><span class="pill p-mist">${esc(c.perfil)}</span><span class="pill p-line">${esc(c.formato)}</span>${estadoCPill(c.estado)}${c.fecha ? `<span class="pill p-line">📅 ${shortDate(c.fecha)}</span>` : ""}</div>
+        <h3>${esc(c.titulo)}</h3>
+        ${!open && c.copy ? `<p class="preview">${esc(c.copy.split("\n").filter(Boolean).slice(0, 2).join(" · "))}</p>` : ""}
+      </div>
+      <div class="cactions">
+        ${c.copy ? `<button class="btn" type="button" data-copy="${i}">Copiar texto</button>` : ""}
+        <button class="btn light" type="button" data-open-content="${i}">${open ? "Cerrar" : c.copy ? "Ver y editar" : "Escribir copy"}</button>
+      </div>
+      ${open ? `<div class="cbody">
+        <div class="grid g3">
+          <div class="field"><label>Estado</label><select data-bind="content.${i}.estado">${ESTADOS_C.map((e) => `<option ${e === c.estado ? "selected" : ""}>${e}</option>`).join("")}</select></div>
+          <div class="field"><label>Fecha de publicación</label><input type="date" data-bind="content.${i}.fecha" value="${esc(c.fecha || "")}"></div>
+          <div class="field"><label>Perfil</label><select data-bind="content.${i}.perfil">${PERFILES.map((e) => `<option ${e === c.perfil ? "selected" : ""}>${e}</option>`).join("")}</select></div>
+        </div>
+        <div class="field mt"><label>Texto (copy)</label><textarea class="copybox" rows="14" data-bind="content.${i}.copy" placeholder="Escribe aquí el texto de la publicación">${esc(c.copy || "")}</textarea></div>
+        ${c.visual ? `<p class="why"><b>Imagen / vídeo:</b> ${esc(c.visual)}</p>` : ""}
+        ${c.notas ? `<div class="notice mt">⚠️ ${esc(c.notas)}</div>` : ""}
+        <div class="pills mt"><button class="btn light" type="button" data-archive="${i}">Archivar</button></div>
+      </div>` : ""}
+    </div>`;
+  }
+  function vContenido() {
+    const live = S.content.map((c, i) => ({ c, i })).filter((x) => !x.c.archived);
+    const mk = monthKey(isoToday());
+    const thisMonth = live.filter((x) => x.c.fecha && monthKey(x.c.fecha) === mk);
+    const tot = thisMonth.length;
+    const f = ui.cFilter, pf = ui.cPilar;
+    const list = live.filter((x) => (f === "Todos" || x.c.estado === f) && (pf === "Todos" || x.c.pilar === pf))
+      .sort((a, b) => ((a.c.fecha || "9999") > (b.c.fecha || "9999") ? 1 : -1));
+    const counts = {}; ESTADOS_C.forEach((e) => (counts[e] = live.filter((x) => x.c.estado === e).length));
+    return head("Contenido para LinkedIn", "Ideas y textos listos para publicar. Cambia lo que va entre [corchetes], pulsa «Copiar texto» y pégalo en LinkedIn.",
+      `<button class="btn" type="button" data-action="add-idea">+ Nueva idea</button>`) +
+      (ui.addingIdea ? `<div class="card mt-b"><h2>Nueva idea</h2><div class="grid g3"><div class="field"><label>Idea</label><input type="text" id="ni-title" placeholder="Ej.: Vídeo del equipo de recepción"></div>
+        <div class="field"><label>Pilar</label><select id="ni-pilar">${Object.keys(PILARES).map((p) => `<option>${p}</option>`).join("")}</select></div>
+        <div class="field"><label>Perfil</label><select id="ni-perfil">${PERFILES.map((p) => `<option>${p}</option>`).join("")}</select></div></div>
+        <div class="pills mt"><button class="btn" type="button" data-action="save-idea">Guardar</button><button class="btn light" type="button" data-action="cancel-idea">Cancelar</button></div></div>` : "") +
+      `<div class="grid g2">
+        <div class="card"><div class="card-head"><h2>Reparto de ${MONTHS[+mk.slice(5) - 1]}</h2><span class="pill p-line">${tot} con fecha · objetivo ≈ 20</span></div>
+          ${Object.entries(PILARES).map(([k, v]) => { const n_ = thisMonth.filter((x) => x.c.pilar === k).length; const pc = tot ? n_ / tot : 0; return `<div class="mixrow"><span class="pill ${v.cls}">${k}</span><div class="bar"><i class="${v.cls}" style="width:${pc * 100}%"></i></div><span class="small"><b>${n_}</b> · ${Math.round(pc * 100)} % <span class="muted">(obj. ${v.target * 100} %)</span></span></div>`; }).join("")}
+        </div>
+        <div class="card"><div class="card-head"><h2>Esta semana</h2></div>${weekContentList()}</div>
+      </div>
+      <div class="filters mt2">
+        <div class="seg">${["Todos", ...ESTADOS_C].map((e) => `<button type="button" data-cfilter="${e}" class="${f === e ? "on" : ""}">${e}${e !== "Todos" ? ` · ${counts[e]}` : ""}</button>`).join("")}</div>
+        <div class="seg">${["Todos", ...Object.keys(PILARES)].map((e) => `<button type="button" data-cpilar="${e}" class="${pf === e ? "on" : ""}">${e === "Todos" ? "Todos los pilares" : e}</button>`).join("")}</div>
+      </div>
+      <div class="clist mt">${list.map(({ c, i }) => contentCard(c, i)).join("") || `<div class="empty">No hay contenido con estos filtros.</div>`}</div>
+      <p class="small muted mt2">Los textos siguen la línea de lo que publica Juan: IA que no solo conversa, sino que resuelve y deja registrada cada gestión. Revisa siempre las cifras marcadas antes de publicar.</p>`;
+  }
+
   function vMas() {
     const [cls, txt] = statusInfo();
-    const links = VIEWS.filter((v) => !["resumen", "semanal", "plan", "tests", "mas"].includes(v.id));
+    const links = VIEWS.filter((v) => !TABS_ORDER.includes(v.id));
     return head("Más", "") +
       `<div class="card list">${links.map((v) => `<a class="mrow link" href="#${v.id}"><b>${v.label}</b><span class="chev">›</span></a>`).join("")}</div>
       <h2 class="mt2">Sincronización</h2>
@@ -585,10 +756,10 @@
       </div></div>`;
   }
 
-  const RENDER = { mas: vMas, resumen: vResumen, semanal: vSemanal, objetivos: vObjetivos, plan: vPlan, tests: vTests, dedicacion: vDedicacion, equipo: vEquipo, estrategia: vEstrategia };
+  const RENDER = { tareas: vTareas, contenido: vContenido, mas: vMas, resumen: vResumen, semanal: vSemanal, objetivos: vObjetivos, plan: vPlan, tests: vTests, dedicacion: vDedicacion, equipo: vEquipo, estrategia: vEstrategia };
 
   /* ---------------- render y eventos ---------------- */
-  function currentView() { const h = location.hash.replace("#", ""); return RENDER[h] ? h : "resumen"; }
+  function currentView() { let h = location.hash.replace("#", ""); if (h === "plan") h = "tareas"; return RENDER[h] ? h : "resumen"; }
   function renderNav() {
     const v = currentView();
     document.getElementById("nav").innerHTML = VIEWS.filter((x) => !x.hidden).map((x) => `<a href="#${x.id}" class="${x.id === v ? "on" : ""}"><span class="dot"></span>${x.label}</a>`).join("");
@@ -619,13 +790,22 @@
       if (el.dataset.type === "bool") v = el.checked;
       else if (el.dataset.type === "num") v = el.value === "" ? null : Number(el.value);
       else v = el.value;
+      const segs = el.dataset.bind.split(".");
+      if (segs[2] === "pasosDone") { const t = S.tareas[+segs[1]]; if (!Array.isArray(t.pasosDone)) t.pasosDone = []; }
       setPath(el.dataset.bind, v);
-      save(el.dataset.bind); render(true);
+      save(el.dataset.bind);
+      if (el.tagName === "TEXTAREA" || (el.type === "text" && !el.closest(".field"))) { cache(); updateStatus(); } else render(true);
     } else if (el.dataset.monthCheck) {
       const k = el.dataset.monthCheck;
       S.monthlyChecks[k] = S.monthlyChecks[k] || [];
       S.monthlyChecks[k][+el.dataset.idx] = el.checked;
       save("monthlyChecks." + k); render(true);
+    } else if (el.dataset.routine) {
+      const k = el.dataset.routine;
+      S.routineChecks = S.routineChecks || {};
+      S.routineChecks[k] = S.routineChecks[k] || [];
+      S.routineChecks[k][+el.dataset.idx] = el.checked;
+      save("routineChecks." + k); render(true);
     } else if (el.dataset.action === "month") {
       ui.month = el.value; render(true);
     } else if (el.id === "file-import" && el.files && el.files[0]) {
@@ -653,6 +833,36 @@
       setPath(path, v); save(path); render(true);
       return;
     }
+    if (b.dataset.doneTask) {
+      const i = +b.dataset.doneTask; S.tareas[i].done = true; S.tareas[i].pasosDone = (S.tareas[i].pasos || []).map(() => true);
+      save("tareas." + i); ui.openTask = null; render(true); return;
+    }
+    if (b.dataset.openTask) { const i = +b.dataset.openTask; ui.openTask = ui.openTask === i ? null : i; render(true); return; }
+    if (b.dataset.openContent) { const i = +b.dataset.openContent; ui.openContent = ui.openContent === i ? null : i; render(true); return; }
+    if (b.dataset.cfilter) { ui.cFilter = b.dataset.cfilter; render(true); return; }
+    if (b.dataset.cpilar) { ui.cPilar = b.dataset.cpilar; render(true); return; }
+    if (b.dataset.archive) { const i = +b.dataset.archive; S.content[i].archived = true; save("content." + i); ui.openContent = null; render(true); return; }
+    if (b.dataset.copy) {
+      const txt = S.content[+b.dataset.copy].copy || "";
+      const ok = () => { b.textContent = "✓ Copiado"; setTimeout(() => (b.textContent = "Copiar texto"), 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => fallbackCopy(txt, ok)); else fallbackCopy(txt, ok);
+      return;
+    }
+    if (b.dataset.action === "add-task") { ui.addingTask = true; render(true); setTimeout(() => { const x = document.getElementById("nt-title"); x && x.focus(); }, 30); return; }
+    if (b.dataset.action === "cancel-task") { ui.addingTask = false; render(true); return; }
+    if (b.dataset.action === "save-task") {
+      const tt = (document.getElementById("nt-title").value || "").trim(); if (!tt) return;
+      S.tareas.push({ fecha: document.getElementById("nt-date").value || "", titulo: tt, bloque: "Propia", quien: "Yo", dur: "", porque: "", pasos: [], listo: "", done: false, pasosDone: [] });
+      ui.addingTask = false; save("tareas." + (S.tareas.length - 1)); render(true); return;
+    }
+    if (b.dataset.action === "toggle-done") { ui.showDone = !ui.showDone; render(true); return; }
+    if (b.dataset.action === "add-idea") { ui.addingIdea = true; render(true); setTimeout(() => { const x = document.getElementById("ni-title"); x && x.focus(); }, 30); return; }
+    if (b.dataset.action === "cancel-idea") { ui.addingIdea = false; render(true); return; }
+    if (b.dataset.action === "save-idea") {
+      const tt = (document.getElementById("ni-title").value || "").trim(); if (!tt) return;
+      S.content.push({ titulo: tt, pilar: document.getElementById("ni-pilar").value, perfil: document.getElementById("ni-perfil").value, formato: "Texto", estado: "Idea", fecha: "", visual: "", notas: "", copy: "", archived: false });
+      ui.addingIdea = false; ui.cFilter = "Todos"; save("content." + (S.content.length - 1)); render(true); return;
+    }
     if (b.dataset.openWeek) { const i = +b.dataset.openWeek; ui.openWeek = ui.openWeek === i ? null : i; render(true); return; }
     if (b.dataset.action === "signout") { Sync.signOut().then(() => location.reload()); return; }
     if (b.dataset.action === "export") { document.getElementById("btn-export").click(); return; }
@@ -678,6 +888,17 @@
       });
     }
   });
+
+  function fallbackCopy(txt, ok) {
+    const ta = document.createElement("textarea"); ta.value = txt; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:-1000px;opacity:0";
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, txt.length);
+    try { document.execCommand("copy"); ok(); } catch (e) { alertBox("No se pudo copiar: abre el texto y cópialo a mano."); }
+    ta.remove();
+  }
+  document.addEventListener("click", (e) => {
+    const a_ = e.target.closest("[data-goto-content]");
+    if (a_) { ui.openContent = +a_.dataset.gotoContent; ui.cFilter = "Todos"; ui.cPilar = "Todos"; }
+  }, true);
 
   /* diálogos propios (sin alert/confirm del navegador) */
   function alertBox(msg) { confirmBox(msg, null); }
@@ -748,6 +969,7 @@
 
   async function boot() {
     ensureWeeks();
+    cache();
     render();
     const res = Sync ? await Sync.init({ onRemote, onRemoteDelete, onRefresh, onStatus: () => updateStatus() }) : { mode: "local" };
     if (res.mode === "login") showLogin();

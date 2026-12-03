@@ -1,8 +1,8 @@
 /* Service worker: abre la app al instante y sin conexión.
    Los datos en tiempo real (Supabase) no se cachean nunca. Sube VERSION al cambiar archivos. */
-const VERSION = "trabem-v4";
+const VERSION = "trabem-v6";
 const SHELL = [
-  "./", "./index.html", "./styles.css", "./config.js", "./data.js", "./sync.js", "./app.js",
+  "./", "./index.html", "./styles.css", "./config.js", "./data_tareas.js", "./data_contenido.js", "./data.js", "./sync.js", "./app.js",
   "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png",
 ];
 

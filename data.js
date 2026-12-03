@@ -14,7 +14,7 @@ function mondaysBetween(fromIso, toIso) {
 }
 
 const DEFAULT_DATA = {
-  version: 1,
+  version: 2,
   config: {
     objClinicas: 5,
     objHospitales: 2,
@@ -40,34 +40,11 @@ const DEFAULT_DATA = {
     { text: "Primer informe de tests", meta: "Entregado", fecha: "2027-03-05", quien: "Marketing", estado: "Pendiente" },
   ],
 
-  tasks: [
-    { mes: "Mes 1", semana: "Semana del 7 dic", text: "Cerrar con dirección la dedicación (40 h o 20 h)", quien: "Marketing + Juan", done: false },
-    { mes: "Mes 1", semana: "Semana del 7 dic", text: "Recibir el CSV de clínicas ICP1 y acordar con el SDR cómo se registra cada llamada", quien: "Marketing + SDR", done: false },
-    { mes: "Mes 1", semana: "Semana del 7 dic", text: "Plantillas de email de seguimiento del SDR, versión A y B para el test 1 (11/12)", quien: "Marketing", done: false },
-    { mes: "Mes 1", semana: "Semana del 7 dic", text: "Elegir el cliente para el vídeo del caso de éxito y pedirle permiso con Juan", quien: "Marketing + Juan", done: false },
-    { mes: "Mes 1", semana: "Semana del 14 dic", text: "Empezar a publicar 5 veces por semana en la página de Trabem", quien: "Marketing", done: false },
-    { mes: "Mes 1", semana: "Semana del 14 dic", text: "Lanzar el test 1: email de seguimiento con vídeo frente a sin vídeo", quien: "Marketing + SDR", done: false },
-    { mes: "Mes 1", semana: "Semana del 14 dic", text: "Primeros posts para los perfiles de Juan y del clínico", quien: "Marketing", done: false },
-    { mes: "Mes 1", semana: "Semana del 14 dic", text: "Completar el CSV: decisor, LinkedIn y tipo de centro (18/12)", quien: "Marketing", done: false },
-    { mes: "Mes 1", semana: "Semana del 14 dic", text: "Hojas resumen para clínicas y para hospitales (18/12)", quien: "Marketing", done: false },
-    { mes: "Mes 1", semana: "21 dic – 8 ene", text: "Priorizar con Juan los hospitales de la lista", quien: "Marketing + Juan", done: false },
-    { mes: "Mes 1", semana: "21 dic – 8 ene", text: "Grabar y montar el vídeo del caso de éxito (08/01)", quien: "Marketing + cliente", done: false },
-    { mes: "Mes 1", semana: "21 dic – 8 ene", text: "Rellenar cada lunes el registro semanal", quien: "Marketing", done: false },
-    { mes: "Mes 1", semana: "21 dic – 8 ene", text: "Tomar la referencia de partida de las tres métricas (08/01)", quien: "Marketing", done: false },
-    { mes: "Mes 2", semana: "11 ene – 5 feb", text: "Ritmo completo: 5 demos con clínicas y 2 con hospitales", quien: "SDR + clínico", done: false },
-    { mes: "Mes 2", semana: "11 ene – 5 feb", text: "Pedir a Juan el presupuesto de anuncios en LinkedIn", quien: "Marketing + Juan", done: false },
-    { mes: "Mes 2", semana: "11 ene – 5 feb", text: "Lanzar las campañas de LinkedIn dirigidas a los centros del CSV", quien: "Marketing", done: false },
-    { mes: "Mes 2", semana: "11 ene – 5 feb", text: "Enviar el vídeo del caso de éxito antes de cada demo", quien: "SDR", done: false },
-    { mes: "Mes 2", semana: "11 ene – 5 feb", text: "Lanzar los tests 2 y 3", quien: "Marketing + SDR + clínico", done: false },
-    { mes: "Mes 2", semana: "11 ene – 5 feb", text: "Preparar el dossier a medida después de cada demo", quien: "Marketing", done: false },
-    { mes: "Mes 2", semana: "11 ene – 5 feb", text: "Material personalizado para cada hospital con demo agendada", quien: "Marketing", done: false },
-    { mes: "Mes 2", semana: "11 ene – 5 feb", text: "Fijar con dirección la meta de mejora de las tres métricas", quien: "Marketing + Juan", done: false },
-    { mes: "Mes 3", semana: "8 feb – 5 mar", text: "Cerrar los tests 1, 2 y 3 y quedarse con la versión ganadora", quien: "Marketing", done: false },
-    { mes: "Mes 3", semana: "8 feb – 5 mar", text: "Ajustar mensajes, emails y materiales con los resultados", quien: "Marketing", done: false },
-    { mes: "Mes 3", semana: "8 feb – 5 mar", text: "Lanzar el test 4", quien: "Marketing", done: false },
-    { mes: "Mes 3", semana: "8 feb – 5 mar", text: "Revisar las horas reales frente a las estimadas", quien: "Marketing", done: false },
-    { mes: "Mes 3", semana: "8 feb – 5 mar", text: "Entregar el primer informe a dirección (05/03)", quien: "Marketing", done: false },
-  ],
+  tareas: TAREAS.map((t) => Object.assign({ done: false, pasosDone: [] }, t)),
+
+  content: CONTENIDO.map((c) => Object.assign({ archived: false }, c)),
+
+  routineChecks: {},
 
   tests: [
     { name: "Email de seguimiento tras la llamada", fase: "Tras la llamada", a: "Sin vídeo", b: "Con vídeo del caso de éxito", metric: "Demos agendadas", mes: "Mes 1", estado: "Pendiente", nA: null, okA: null, nB: null, okB: null, ganador: "", aprendizaje: "" },

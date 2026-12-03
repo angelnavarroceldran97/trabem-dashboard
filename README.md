@@ -12,6 +12,15 @@ Es una web estática sin proceso de build: `index.html`, `styles.css`, `config.j
 
 | Sección | Qué hace |
 | --- | --- |
+| Resumen | «Ahora toca», demos del mes frente al objetivo (5 clínicas + 2 hospitales), las tres métricas de marketing, demos por mes, embudo y contenido de la semana |
+| Tareas | Lo que te toca hacer, con fecha, por qué y los pasos uno a uno para marcar. Rutina semanal que se reinicia cada lunes. Puedes añadir tareas propias |
+| Semana | Contadores + / − de la semana en curso (en el iPhone) o tabla completa (en el ordenador) |
+| Contenido | Banco de ideas y textos para LinkedIn con pilar, perfil, formato, estado y fecha. Botón «Copiar texto» para pegar en LinkedIn. Reparto del mes por pilares |
+| Tests A/B, Objetivos, Dedicación, Equipo y rutinas, Estrategia | En el ordenador, en el menú lateral. En el iPhone, en «Más» |
+
+Para cambiar las tareas y los textos iniciales: `data_tareas.js` y `data_contenido.js`.
+
+--- | --- |
 | Resumen | Demos del mes frente al objetivo (5 clínicas + 2 hospitales), las tres métricas de marketing frente a la referencia, demos por mes, embudo y siguientes tareas |
 | Semana | Contadores + / − de la semana en curso (en el iPhone) o tabla completa (en el ordenador), gráficos y resumen mensual. Las semanas nuevas se añaden solas |
 | Plan 90 días | Checklist por mes con filtro por persona |
@@ -77,6 +86,6 @@ Notas del iPhone:
 
 ## Para cambios futuros
 
-- Datos iniciales (semanas, objetivos, tareas, tests, horas): `data.js`.
+- Datos iniciales: `data.js` (semanas, objetivos, tests, horas), `data_tareas.js` (tareas y rutina) y `data_contenido.js` (ideas y textos de LinkedIn).
 - Si cambias archivos, sube el número de `VERSION` en `sw.js` para que los iPhone descarguen la versión nueva.
 - Exportar / Importar datos (en *Más*) descarga o carga un `.json` con todo, como copia de seguridad.
